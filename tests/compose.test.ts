@@ -90,6 +90,21 @@ describe("a composed screen is checked before it is shown", () => {
   });
 });
 
+describe("a debrief has to be laid out, not stacked", () => {
+  const c = CASES[0];
+  let e = E.start(c, "study", "instant", "t", 0);
+  e = E.decide(c, e, { dx: c.dx, findings: [], treatments: ["aspirin", "pci"], disposition: "admit" });
+  e = E.close(c, e, {}, {});
+  const r = { kind: "debrief" as const, caseId: c.id, e, debrief: score(c, e) };
+  it("accepts the built-in layout", () => { expect(validateStage(c, r, composeLocal(c, r)).ok).toBe(true); });
+  it("rejects one long column, and a caption that only repeats the headline", () => {
+    expect(validateStage(c, r, `root = Stage([s, a, k, m, x])\ns = ScoreCard()\na = AreaBars()\nk = CriticalStep()\nm = MissedList()\nx = Explanation("It was **this**.")`).reason).toMatch(/inside a Row/);
+    const good = `root = Stage([top, mid])\ntop = Row([s, a, k])\ns = ScoreCard(${JSON.stringify(r.debrief.headline)})\na = AreaBars()\nk = CriticalStep()\nmid = Row([m, x])\nm = MissedList()\nx = Explanation("It was **this**.")`;
+    expect(validateStage(c, r, good).reason).toMatch(/repeats the headline/);
+    expect(validateStage(c, r, good.replace(JSON.stringify(r.debrief.headline), '"A careful first attempt."')).ok).toBe(true);
+  });
+});
+
 describe("the three later answers are composed screens too", () => {
   const done = (k: (typeof CASES)[number], asked: string[]) => { let e = E.start(k, "study", "instant", "t", 0); for (const id of asked) e = E.ask(k, e, id); e = E.decide(k, e, { dx: k.dx, findings: [], treatments: [], disposition: k.disposition }); return e; };
   it("the built-in composer writes a valid specialist opinion, handover reply and review question for every case", () => {

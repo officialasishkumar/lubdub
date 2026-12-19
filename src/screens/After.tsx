@@ -73,12 +73,10 @@ function Closing({ c, e, decision }: { c: CaseFile; e: Encounter; decision: Deci
             </section>
           ); })}
         </div>
-        <div className="row" style={{ padding: "18px 22px", borderRadius: 24, background: "var(--bg2)" }}>
-          {parts.length > 0 && <div style={{ flex: "1 1 420px", minWidth: 0 }}>
-            {reply || replying ? <StageView program={reply} c={c} e={e} busy={replying} />
-              : <span className="fgm" style={{ fontSize: 16 }}>{admit ? "The receiving team is" : `${c.name} is`} listening. {parts.length - said.length} part{parts.length - said.length === 1 ? "" : "s"} still to say.</span>}
-          </div>}
-          <button className="btn btn-primary big" style={{ marginLeft: "auto" }} disabled={busy || said.length < parts.length} onClick={finish}>{busy ? "Marking…" : "Finish · see how you did →"}</button>
+        <div className="col" style={{ padding: "18px 22px", borderRadius: 24, background: "var(--bg2)", gap: 14 }}>
+          {parts.length > 0 && (reply || replying ? <StageView program={reply} c={c} e={e} busy={replying} />
+            : <span className="fgm" style={{ fontSize: 16 }}>{admit ? "The receiving team is" : `${c.name} is`} listening. {parts.length - said.length} part{parts.length - said.length === 1 ? "" : "s"} still to say.</span>)}
+          <div className="row" style={{ justifyContent: "flex-end" }}><button className="btn btn-primary big" disabled={busy || said.length < parts.length} onClick={finish}>{busy ? "Marking…" : "Finish · see how you did →"}</button></div>
         </div>
       </div>
     </>

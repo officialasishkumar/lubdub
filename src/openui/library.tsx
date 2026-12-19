@@ -372,7 +372,7 @@ const ScoreCard = defineComponent({
           <circle className="tw" cx="24" cy="30" r="5" fill="#FF7A59" /><circle className="tw" cx="180" cy="40" r="4" fill="#5BD6B3" style={{ animationDelay: ".5s" }} /><circle className="tw" cx="176" cy="172" r="5" fill="#9AD7FF" style={{ animationDelay: "1s" }} />
         </svg>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}><Art html={mascot} /><h1 className="h1" style={{ fontSize: 34, textAlign: "left" }}>{d.headline}</h1></div>
-        {props.caption && <span style={{ fontSize: 16 }}>{props.caption}</span>}
+        {props.caption && props.caption.trim().toLowerCase().replace(/[.!]$/, "") !== d.headline.toLowerCase() && <span style={{ fontSize: 16 }}>{props.caption}</span>}
         {d.capReason && <span className="pill abn">Capped at 50 · {d.capReason}</span>}
         <span className="mut">Hints used {e.hints} · {d.hintsLost ? `${d.hintsLost} points lost` : "no points lost"}</span>
       </section>
@@ -547,7 +547,7 @@ const Quiz = defineComponent({
         <h2 className="h2">{props.question}</h2>
         <div className="row" style={{ alignItems: "stretch" }}>
           {options.map((o) => { const ok = right(o.fact), mine = picked === o.fact, shown = picked !== null && (ok || mine); return (
-            <button key={o.fact} className="btn btn-dark" aria-pressed={mine} onClick={() => setPicked(o.fact)} style={{ flex: "1 1 260px", minHeight: 64, padding: "10px 16px", whiteSpace: "normal", textAlign: "left", flexDirection: "column", alignItems: "flex-start", gap: 2, background: shown ? (ok ? "#5BD6B3" : "#FF7A59") : undefined, color: shown ? "#1B1F4A" : undefined, boxShadow: shown ? `0 4px 0 ${ok ? "#2B9C7C" : "#A83C20"}` : undefined }}>
+            <button key={o.fact} className="btn btn-dark" aria-pressed={mine} onClick={() => setPicked(o.fact)} style={{ flex: "1 1 260px", minHeight: 64, padding: "10px 16px", whiteSpace: "normal", textAlign: "left", flexDirection: "column", alignItems: "flex-start", justifyContent: "center", gap: 2, background: shown ? (ok ? "#5BD6B3" : "#FF7A59") : undefined, color: shown ? "#1B1F4A" : undefined, boxShadow: shown ? `0 4px 0 ${ok ? "#2B9C7C" : "#A83C20"}` : undefined }}>
               <span>{o.label}</span>{shown && <span style={{ fontWeight: 500, fontSize: 14 }}>{ok ? "Yes. " : "Not this one. "}{o.why}</span>}
             </button>
           ); })}

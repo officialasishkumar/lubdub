@@ -107,7 +107,7 @@ The first time speech is used the server fetches the Kokoro model from Hugging F
 ## Test it
 
 ```bash
-npm test                                 # 41 unit tests: engine, marking, the shared shift clock, case checks, composer, screen validation, voices
+npm test                                 # 43 unit tests: engine, marking, the shared shift clock, case checks, composer, screen validation, voices
 npx playwright install chromium          # once
 npm run e2e                              # 5 browser tests: a full case, a late critical step, every case and level, an emergency shift, the live shift clock
 npx tsx scripts/live-check.ts            # with a model configured: asks it for one screen of each kind

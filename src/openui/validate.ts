@@ -20,13 +20,15 @@ const ALLOWED: Record<StageRequest["kind"], string[]> = {
 };
 interface Node { typeName: string; props: Record<string, any> }
 
-function walk(v: unknown, out: Node[]): void {
-  if (Array.isArray(v)) { for (const x of v) walk(x, out); return; }
-  if (!v || typeof v !== "object") return;
+/** Every component in the screen, and for each one the component directly round it. */
+function walk(v: unknown, out: Node[], parent = "", inside: Map<Node, string> = new Map()): Map<Node, string> {
+  if (Array.isArray(v)) { for (const x of v) walk(x, out, parent, inside); return inside; }
+  if (!v || typeof v !== "object") return inside;
   const o = v as any;
-  if (o.type === "element" && typeof o.typeName === "string") { out.push(o); walk(o.props, out); return; }
-  if (o.k) return; // an action expression, not a component
-  for (const x of Object.values(o)) walk(x, out);
+  if (o.type === "element" && typeof o.typeName === "string") { out.push(o); inside.set(o, parent); walk(o.props, out, o.typeName, inside); return inside; }
+  if (o.k) return inside; // an action expression, not a component
+  for (const x of Object.values(o)) walk(x, out, parent, inside);
+  return inside;
 }
 export const askedFact = (n: Node): string | undefined => { const a = n.props.onAsk; return a?.name === "Ask" ? a.mappedProps?.fact?.v ?? a.args?.[0]?.v : undefined; };
 
@@ -40,7 +42,7 @@ export function validateStage(c: CaseFile, r: StageRequest, program: string): Ve
   if (parsed.meta.errors.length) return no(parsed.meta.errors[0].message.slice(0, 160));
   if (parsed.meta.unresolved.length) return no(`refers to ${parsed.meta.unresolved[0]}, which is never defined`);
   const nodes: Node[] = [];
-  walk(parsed.root, nodes);
+  const inside = walk(parsed.root, nodes);
   if (nodes[0]?.typeName !== "Stage") return no("root is not a Stage");
   const stray = nodes.find((n) => !ALLOWED[r.kind].includes(n.typeName));
   if (stray) return no(`${stray.typeName} does not belong on this kind of screen`);
@@ -90,6 +92,10 @@ export function validateStage(c: CaseFile, r: StageRequest, program: string): Ve
   }
   if (r.kind === "debrief") {
     for (const need of ["ScoreCard", "AreaBars", "CriticalStep", "MissedList", "Explanation"]) if (of(need).length !== 1) return no(`needs exactly one ${need}`);
+    // A debrief is read side by side, not as one long column.
+    for (const need of ["ScoreCard", "AreaBars", "MissedList", "Explanation"]) if (inside.get(of(need)[0]) !== "Row") return no(`must put ${need} inside a Row, beside another component, not on a line of its own`);
+    const caption = of("ScoreCard")[0].props.caption;
+    if (typeof caption === "string" && r.debrief && caption.trim().toLowerCase().replace(/[.!]$/, "") === r.debrief.headline.toLowerCase()) return no("repeats the headline as the ScoreCard caption; say something new or leave it out");
     return { ok: true };
   }
   if (r.kind === "reply") {

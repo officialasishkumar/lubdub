@@ -13,6 +13,18 @@ next = AskNext("Ask next", "He is sweating as he talks", [q1, q2, q3])
 q1 = Question("Do you feel sick or sweaty?", @Ask("sweaty"))
 q2 = Question("Do you smoke?", @Ask("smoke"))
 q3 = Question("What medicines do you take?", @Ask("medicines"))`,
+  `root = Stage([top, mid, timeline, tip])
+top = Row([score, areas, side])
+score = ScoreCard("Right answer, and the key test was early. Your history was thin.")
+areas = AreaBars("Gathering has the most room to grow.")
+side = Stage([critical, bill])
+critical = CriticalStep("It is the fastest test to show what was wrong.")
+bill = Bill()
+mid = Row([missed, why])
+missed = MissedList()
+why = Explanation("A blocked artery was starving part of his heart of blood. That is why the pain was **heavy and spread to his left arm and jaw**, and why the **heart tracing** changed.")
+timeline = Timeline()
+tip = Tip("One thing for next time", "Ask about smoking and diabetes before you order anything.")`,
   `root = Stage([head, ecg, row])
 head = Heading("Results", "The tracing matters most")
 ecg = TracingResult("ecg", "Changes showing a heart attack affecting the lower wall of the heart.", [{word: "lower wall", meaning: "the underside of the heart"}])
@@ -73,7 +85,7 @@ export function userPrompt(c: CaseFile, r: StageRequest): string {
   }
   if (r.kind === "debrief") {
     const d = r.debrief!;
-    return `Kind of screen: debrief. Components allowed: Stage, Row, Heading, Tip, ScoreCard, AreaBars, CriticalStep, Bill, MissedList, Explanation, Timeline.\nThe case is over, so the diagnosis may now be named. Use exactly one each of ScoreCard, AreaBars, CriticalStep, MissedList and Explanation; Bill, Timeline and one Tip are optional. The marks are drawn by the components from the real results, so never write a number yourself. Lead with what this student most needs to see: ScoreCard first; if the critical step was missed or late, give CriticalStep a row of its own straight after it. ScoreCard's caption is one honest, kind sentence about this attempt. AreaBars' note names the weakest area. Explanation's text restates storedExplanation in plain words, keeping the **bold** marks on the findings. A Tip may give one concrete thing to do differently next time, taken from missed.\n${JSON.stringify({ patient: patient(c), diagnosis: c.dxOptions.find((o) => o.id === c.dx)!.label, storedExplanation: c.explanation, result: { total: d.total, headline: d.headline, capped: d.capReason ?? null, gathering: d.gathering, decisions: d.decisions, efficiency: d.efficiency, communication: d.communication, criticalStep: d.critical, missed: d.missed.map((m) => m.text), notNeeded: d.unneeded.map((m) => m.text), patientGotWorse: e.worsened } })}`;
+    return `Kind of screen: debrief. Components allowed: Stage, Row, Heading, Tip, ScoreCard, AreaBars, CriticalStep, Bill, MissedList, Explanation, Timeline.\nThe case is over, so the diagnosis may now be named. Use exactly one each of ScoreCard, AreaBars, CriticalStep, MissedList and Explanation; Bill, Timeline and one Tip are optional. The marks are drawn by the components from the real results, so never write a number yourself. Lay it out side by side, never as one long column: the first line is a Row holding ScoreCard, AreaBars and a Stage that stacks CriticalStep over Bill; the next is a Row holding MissedList and Explanation; then Timeline; then at most one Tip. If the critical step was missed or late, take CriticalStep out of that stack and give it a line of its own straight after the first Row, so it cannot be overlooked. Do not repeat the headline in the caption. ScoreCard's caption is one honest, kind sentence about this attempt. AreaBars' note names the weakest area. Explanation's text restates storedExplanation in plain words, keeping the **bold** marks on the findings. A Tip may give one concrete thing to do differently next time, taken from missed.\n${JSON.stringify({ patient: patient(c), diagnosis: c.dxOptions.find((o) => o.id === c.dx)!.label, storedExplanation: c.explanation, result: { total: d.total, headline: d.headline, capped: d.capReason ?? null, gathering: d.gathering, decisions: d.decisions, efficiency: d.efficiency, communication: d.communication, criticalStep: d.critical, missed: d.missed.map((m) => m.text), notNeeded: d.unneeded.map((m) => m.text), patientGotWorse: e.worsened } })}`;
   }
   if (r.kind === "consult") {
     return `Kind of screen: consult. Components allowed: Stage, Tip.\nThe student asked a specialist for an opinion (it costs five minutes, no marks). Use exactly one Tip titled "The specialist says". In one or two brisk sentences, in a senior doctor's voice, tell them the single most useful thing to do next; you may name the action, test or treatment. Do NOT name or hint at the diagnosis.\n${JSON.stringify({ patient: patient(c), whatTheSpecialistWants: consultText(c, e), minutesOnTheClock: e.clock, patientGotWorse: e.worsened })}`;
