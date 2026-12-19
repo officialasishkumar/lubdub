@@ -28,7 +28,7 @@ export function makeWorldAudio(town: boolean, night: boolean): WorldAudio | null
   };
   /** A slow, sparse tune over a held chord, so the world is never silent. */
   const tune = () => {
-    if (!ac || muted) return;
+    if (!ac || muted || document.hidden) return;
     const t = ac.currentTime + 0.05, root = night ? 0 : 2;
     for (const [i, f] of [SCALE[root] / 2, SCALE[root + 2] / 2, SCALE[root + 4] / 2].entries()) note(f, t + i * 0.02, 3.6, 0.018, "triangle");
     let at = t;
@@ -48,8 +48,11 @@ export function makeWorldAudio(town: boolean, night: boolean): WorldAudio | null
       }
       tune(); music = window.setInterval(tune, 3600);
     }
-    if (ac.state === "suspended") void ac.resume();
+    if (ac.state === "suspended" && !document.hidden) void ac.resume();
   };
+  // Silence when the tab is not the one being looked at; pick up again when it is.
+  const onHide = () => { if (!ac) return; if (document.hidden) void ac.suspend(); else void ac.resume(); };
+  document.addEventListener("visibilitychange", onHide);
   return {
     wake,
     mute: (m) => { muted = m; if (ac) master.gain.setTargetAtTime(m ? 0 : 1.8, ac.currentTime, 0.05); },
@@ -67,6 +70,6 @@ export function makeWorldAudio(town: boolean, night: boolean): WorldAudio | null
     },
     chime: () => { if (!ac || muted) return; const t = ac.currentTime; note(659.25, t, 0.25, 0.07); note(880, t + 0.1, 0.45, 0.07); },
     bump: () => { if (!ac || muted) return; const t = ac.currentTime; if (t - bumpAt < 0.35) return; bumpAt = t; thud(t, 220, 0.3, 0.14); },
-    stop: () => { window.clearInterval(music); try { engine?.stop(); } catch { /* never started */ } void ac?.close().catch(() => undefined); ac = undefined; },
+    stop: () => { document.removeEventListener("visibilitychange", onHide); window.clearInterval(music); try { engine?.stop(); } catch { /* never started */ } void ac?.close().catch(() => undefined); ac = undefined; },
   };
 }

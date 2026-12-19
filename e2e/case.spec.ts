@@ -30,6 +30,7 @@ test("a full case, start to debrief, with no model", async ({ page }) => {
   await page.getByRole("button", { name: "Does it go anywhere else?" }).click();
   await expect(page.getByRole("heading", { name: /Down my left arm/ })).toBeVisible();
   await expect(page.getByText("◆ Abnormal · saved to notes")).toBeVisible();
+  await expect(page.getByRole("img", { name: /Ramesh is speaking/ })).toBeVisible(); // the drawn patient talks as the answer arrives
   await expect(clock(page)).toHaveText("00:01");
   await expect(page.getByRole("button", { name: "Does it go anywhere else?" })).toHaveCount(0);
   await shot(page, "06-ask");
@@ -199,6 +200,8 @@ test("every case opens, and the clinic, hints, levels and themes work", async ({
   expect(Number(await world.getAttribute("data-x"))).toBeGreaterThan(x0 + 0.5);
   await page.getByRole("button", { name: "Drive to Kabir" }).click(); // the route goes round the houses on its own
   await expect(page.getByRole("heading", { name: "Kabir, 21" })).toBeVisible({ timeout: 30_000 });
+  await expect(world).toHaveAttribute("data-moving", "0", { timeout: 20_000 });
+  await expect(world).toHaveAttribute("data-zone", "kabir"); // it stops inside the circle, not past it
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/02b-town.png` });
 
   // Inside the clinic you walk; walls are in the way and the route finds the door.
@@ -210,7 +213,8 @@ test("every case opens, and the clinic, hints, levels and themes work", async ({
 
   // Exam level: no suggested questions and no hints.
   await page.getByRole("button", { name: "Exam", exact: true }).click();
-  await page.getByRole("button", { name: /Go to this patient/ }).click();
+  await expect(page.getByRole("button", { name: /Go to this patient/ })).toBeVisible();
+  await page.keyboard.press("Enter"); // Enter takes the offer even though a button in the list still has focus
   await page.getByRole("button", { name: /Start the consultation/ }).click();
   await expect(page.getByText(/no suggested questions/)).toBeVisible();
   await expect(page.getByRole("button", { name: /Get a hint/ })).toHaveCount(0);

@@ -1,10 +1,27 @@
 // Speech uses what the browser already has: it reads answers aloud, and in Chrome it can listen
 // to a spoken question. Nothing is sent anywhere by this file.
 
-export function speak(text: string, sex: "male" | "female" = "male"): void {
-  if (typeof speechSynthesis === "undefined") return;
+// Who is talking right now, so the drawn patient or companion can move their mouth.
+export type Talker = "patient" | "companion" | null;
+let talker: Talker = null, quiet = 0;
+const heard = new Set<() => void>();
+export const talkerNow = () => talker;
+export const onTalker = (f: () => void) => { heard.add(f); return () => { heard.delete(f); }; };
+function setTalker(t: Talker) { talker = t; heard.forEach((f) => f()); }
+/** Show someone talking for about as long as the words would take to say, with no sound. */
+export function mime(who: Exclude<Talker, null>, text: string): void {
+  window.clearTimeout(quiet); setTalker(who);
+  quiet = window.setTimeout(() => setTalker(null), Math.min(9000, 900 + text.length * 55));
+}
+
+export function speak(text: string, sex: "male" | "female" = "male", who: Exclude<Talker, null> = "patient"): void {
+  if (typeof speechSynthesis === "undefined") { mime(who, text); return; }
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
+  window.clearTimeout(quiet);
+  u.onstart = () => setTalker(who);
+  u.onend = u.onerror = () => setTalker(null);
+  quiet = window.setTimeout(() => setTalker(null), Math.min(20000, 2500 + text.length * 90)); // in case the browser never says it has finished
   const voices = speechSynthesis.getVoices().filter((v) => v.lang.startsWith("en"));
   const want = sex === "female" ? /female|samantha|veena|karen|zira|susan|moira/i : /male|daniel|rishi|alex|david|aaron|fred/i;
   u.voice = voices.find((v) => /en-IN/i.test(v.lang) && want.test(v.name)) ?? voices.find((v) => want.test(v.name)) ?? voices.find((v) => /en-IN/i.test(v.lang)) ?? voices[0] ?? null;

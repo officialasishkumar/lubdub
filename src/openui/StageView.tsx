@@ -2,7 +2,7 @@ import { useMemo, type ReactNode } from "react";
 import { Renderer, type ActionEvent } from "@openuidev/react-lang";
 import type { CaseFile, Debrief, Encounter } from "../engine/types";
 import { playSound } from "../ui/sound";
-import { speak } from "../ui/speech";
+import { mime, speak } from "../ui/speech";
 import { useStore } from "../store";
 import { StageContext, type StageData } from "./context";
 import { library } from "./library";
@@ -15,7 +15,8 @@ export function StageView({ program, c, e, debrief, typed, onAsk, onTag, busy, e
   const settings = useStore((s) => s.settings);
   const data: StageData = useMemo(() => ({
     c, e, debrief, typed, speech: settings.speech,
-    speak: (text) => speak(text, c.sex),
+    speak: (text, who = "patient") => speak(text, c.sex, who),
+    talk: (who, text) => mime(who, text),
     play: (sound, rate) => { if (settings.sound) playSound(sound, rate); },
     tag: (ref, dx) => onTag?.(ref, dx),
   }), [c, e, debrief, typed, settings.speech, settings.sound, onTag]);

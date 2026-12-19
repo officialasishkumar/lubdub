@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { action, createLibrary, defineAction, defineComponent, useTriggerAction } from "@openuidev/react-lang";
 import { z } from "zod/v4";
 import { AREAS, METHODS, areaLabel, clockText, methodLabel, testDef } from "../engine/catalogue";
@@ -78,10 +78,12 @@ const AnswerCard = defineComponent({
     terms: terms(),
   }),
   component: ({ props }) => {
-    const { c, typed, speak, speech } = useStage();
+    const { c, typed, speak, talk, speech } = useStage();
     const [open, setOpen] = useState(false);
     const f = c.history.find((x) => x.id === props.fact);
-    const speaker = f?.from === "companion" && c.companion ? c.companion.short : c.name;
+    const who = f?.from === "companion" && c.companion ? "companion" : "patient";
+    const speaker = who === "companion" ? c.companion!.short : c.name;
+    useEffect(() => { talk(who, props.quote); }, [props.quote, who]); // eslint-disable-line react-hooks/exhaustive-deps
     const terms = useTerms(props.terms, props.quote);
     return (
       <article className="card speech pop col">
@@ -89,7 +91,7 @@ const AnswerCard = defineComponent({
         <h1 className="h1">“{props.quote}”</h1>
         <div className="row">
           {f ? (f.abnormal ? <span className="pill abn">◆ Abnormal · saved to notes</span> : <span className="pill ok">Saved to notes</span>) : <span className="pill soft">Nothing new for your notes</span>}
-          {speech && <button className="btn btn-soft" onClick={() => speak(props.quote)}>Read aloud</button>}
+          {speech && <button className="btn btn-soft" onClick={() => speak(props.quote, who)}>Read aloud</button>}
           {terms.length > 0 && <button className="btn btn-soft" aria-expanded={open} onClick={() => setOpen(!open)}>Explain a word</button>}
         </div>
         {open && <Bubbles terms={terms} />}

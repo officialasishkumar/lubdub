@@ -36,16 +36,23 @@ export function World({ place }: { place: Place }) {
   const onNearest = useCallback((z: Zone, blocks: number) => setNear((n) => (n && n.id === z.id && n.blocks === blocks ? n : { id: z.id, blocks })), []);
   const onFound = useCallback((n: number, of: number) => setFound([n, of]), []);
   useEffect(() => { setZone(null); setNear(null); setFound(null); }, [place]);
+  const cta = useRef<HTMLButtonElement>(null);
+  // Arriving here by a link leaves that link holding the keyboard; let go of it so keys reach the game.
+  useEffect(() => { (document.activeElement as HTMLElement | null)?.blur?.(); }, [place]);
+  // Enter or E takes the offer on screen, whatever happens to be focused, except while typing.
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
-      if (/INPUT|TEXTAREA|SELECT|BUTTON|A/.test((ev.target as HTMLElement)?.tagName ?? "") && ev.key !== "e") return;
-      if (ev.key !== "Enter" && ev.key !== "e" && ev.key !== " ") return;
-      ev.preventDefault();
-      if (!started) begin(); else act();
+      if (ev.key !== "Enter" && ev.key !== "e" && ev.key !== "E" && ev.key !== " ") return;
+      const t = ev.target as HTMLElement | null, tag = t?.tagName ?? "";
+      if (/INPUT|TEXTAREA|SELECT/.test(tag) || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      if (!started) { ev.preventDefault(); begin(); return; }
+      if (!zone || ev.key === " ") return; // nothing on offer, or the space bar: leave the key to whatever is focused
+      ev.preventDefault(); ev.stopPropagation(); // Enter and E always take the offer on screen
+      act();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [started, act]);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [started, zone, act]);
 
   if (flat) return <Clinic />;
   const o = zone ? offer(zone, place) : null;
@@ -69,7 +76,7 @@ export function World({ place }: { place: Place }) {
       {started && (
         <>
           {/* who is waiting, and a way to get to each of them without driving */}
-          <aside className="noprint" style={{ position: "absolute", top: 84, right: 20, width: "min(340px, calc(100vw - 40px))", maxHeight: "calc(100vh - 190px)", display: "flex", flexDirection: "column", gap: 12 }}>
+          <aside data-hud className="noprint" style={{ position: "absolute", top: 84, right: 20, width: "min(340px, calc(100vw - 40px))", maxHeight: "calc(100vh - 190px)", display: "flex", flexDirection: "column", gap: 12 }}>
             <section className="card col" style={{ padding: 16, gap: 8, minHeight: 0 }}>
               <button onClick={() => setOpen(!open)} aria-expanded={open} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", border: 0, background: "transparent", color: "var(--ink)", padding: 0, minHeight: 36 }}><h2 className="h2" style={{ fontSize: 20 }}>{town ? "House calls" : "Patients waiting"}</h2><span className="mut" style={{ fontWeight: 700 }}>{open ? "Hide" : "Show"}</span></button>
               {open && <div className="list" style={{ gap: 6 }}>
@@ -97,7 +104,7 @@ export function World({ place }: { place: Place }) {
           <div className="noprint" style={{ position: "absolute", left: 20, bottom: 20, display: "grid", gridTemplateAreas: "'. u .' 'l d r'", gap: 6 }}>
             {arrow(`${verb} up`, "u", "M12 19V5M5 12l7-7 7 7", 0, -1)}{arrow(`${verb} left`, "l", "M19 12H5M12 5l-7 7 7 7", -1, 0)}{arrow(`${verb} down`, "d", "M12 5v14M5 12l7 7 7-7", 0, 1)}{arrow(`${verb} right`, "r", "M5 12h14M12 5l7 7-7 7", 1, 0)}
           </div>
-          <div className="noprint row" style={{ position: "absolute", right: 20, bottom: 20, gap: 8, justifyContent: "flex-end" }}>
+          <div data-hud className="noprint row" style={{ position: "absolute", right: 20, bottom: 20, gap: 8, justifyContent: "flex-end" }}>
             <button className="btn btn-dark" style={{ minHeight: 44 }} aria-pressed={settings.sound} onClick={() => setSettings({ sound: !settings.sound })}>{settings.sound ? "Sound on" : "Sound off"}</button>
             <button className="btn btn-dark" style={{ minHeight: 44 }} onClick={() => world.current?.resetView()}>Reset the view</button>
             <button className="btn btn-dark" style={{ minHeight: 44 }} onClick={() => { introSeen = false; setLit(false); setStarted(false); }}>Replay the intro</button>
@@ -113,7 +120,7 @@ export function World({ place }: { place: Place }) {
                 <h1 className="h1" style={{ fontSize: 28 }}>{o.title}</h1>
                 <div className="row" style={{ gap: 8 }}><span className="mut" style={{ fontWeight: 500 }}>{o.note}</span>{oc && <span className={`pill ${oc.urgency === "Critical" ? "abn" : "soft"}`}>{oc.urgency}</span>}</div>
               </div>
-              <div className="col" style={{ gap: 4, alignItems: "center" }}><button className="btn btn-primary" onClick={act}>{o.cta}</button><span className="mut" style={{ fontSize: 12 }}>or press Enter</span></div>
+              <div className="col" style={{ gap: 4, alignItems: "center" }}><button ref={cta} className="btn btn-primary" onClick={act}>{o.cta}</button><span className="mut" style={{ fontSize: 12 }}>or press Enter</span></div>
             </section>
             </div>
           )}

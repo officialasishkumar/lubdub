@@ -9,7 +9,10 @@ export interface StageData {
   /** The question last typed in the student's own words, if any. */
   typed?: string;
   speech: boolean;
-  speak: (text: string) => void;
+  /** Say it aloud; `who` moves the right mouth in the patient scene. */
+  speak: (text: string, who?: "patient" | "companion") => void;
+  /** Move the speaker's mouth for a new answer, without sound. */
+  talk: (who: "patient" | "companion", text: string) => void;
   play: (sound: SoundId, rate: number) => void;
   tag: (ref: string, dx: string | undefined) => void;
 }
