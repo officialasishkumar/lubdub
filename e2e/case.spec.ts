@@ -232,6 +232,7 @@ test("an emergency shift: one clock for everyone", async ({ page }) => {
   await page.goto("/#/shift");
   await page.getByRole("button", { name: /Start the shift/ }).click();
   await expect(page.getByRole("heading", { name: "Emergency bay" })).toBeVisible();
+  await page.getByRole("button", { name: "Pause the clock" }).click(); // this test counts minutes exactly, so it stops the live clock first
   await expect(page.getByText("1 here · more arriving")).toBeVisible();
 
   // See the first patient and order a test that takes five minutes.
@@ -272,4 +273,22 @@ test("an emergency shift: one clock for everyone", async ({ page }) => {
   await page.getByRole("link", { name: /Back to the emergency bay/ }).click();
   await expect(page.getByText(/Marked \d+/)).toBeVisible();
   await expect(page.getByText(/1 of 6 patients marked/)).toBeVisible();
+});
+
+test("in the emergency bay the clock runs by itself, and can be paused", async ({ page }) => {
+  await page.goto("/#/shift");
+  await page.getByRole("button", { name: /Start the shift/ }).click();
+  await expect(page.getByText("1 here · more arriving")).toBeVisible();
+  // doing nothing, the next patient still arrives
+  await expect(page.getByText("2 here · more arriving")).toBeVisible({ timeout: 9_000 });
+  await page.getByRole("button", { name: "Pause the clock" }).click();
+  const at = await page.getByTestId("clock").textContent();
+  await page.waitForTimeout(5_000);
+  await expect(page.getByTestId("clock")).toHaveText(at!);
+  // with a patient the clock does not run on its own
+  await page.getByRole("button", { name: "Resume the clock" }).click();
+  await page.getByRole("button", { name: "See now" }).click();
+  const inside = await page.getByTestId("clock").textContent();
+  await page.waitForTimeout(5_000);
+  await expect(page.getByTestId("clock")).toHaveText(inside!);
 });

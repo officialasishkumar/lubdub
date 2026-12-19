@@ -2,7 +2,8 @@ import { caseById } from "../cases";
 import { clockText, testDef } from "../engine/catalogue";
 import * as S from "../engine/shift";
 import { ambulance, caseArt } from "../art/raw";
-import { getState, go, setState, useStore } from "../store";
+import { useEffect } from "react";
+import { getState, go, setSettings, setState, useStore } from "../store";
 import { Art } from "../ui/Art";
 import { Mascot, Portrait, TopBar } from "../ui/chrome";
 
@@ -22,7 +23,7 @@ function seePatient(caseId: string): void {
 const pass = (min: number) => setState((s) => (s.shift ? { shift: S.advance(s.shift, s.shift.clock + min) } : {}));
 
 const RULES: [string, string, string, string][] = [
-  ["M12 6v6l4 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "One clock for everyone", "Every minute you spend with one patient passes for all of them.", "#FFC233"],
+  ["M12 6v6l4 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "One clock for everyone", "In the bay it runs by itself, a minute every few seconds. With a patient, each thing you do costs a minute for all of them.", "#FFC233"],
   ["M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 15h8", "Tests keep cooking", "Order a test, walk away, and the result is waiting when you come back.", "#5BD6B3"],
   ["M12 3l10 18H2zM12 10v5M12 18v.500", "Waiting costs marks", "Leave someone too long and they get worse. You lose 5 marks for each.", "#FF9B80"],
 ];
@@ -85,8 +86,18 @@ function Intro() {
   );
 }
 
+/** In the bay the clock runs by itself: one shift minute every few seconds. Inside a consultation it only moves when you act. */
+const TICK = 4000;
+
 export function ShiftScreen() {
   const shift = useStore((s) => s.shift);
+  const live = useStore((s) => s.settings.shiftLive);
+  const running = !!shift && !S.finished(shift) && live;
+  useEffect(() => {
+    if (!running) return;
+    const id = window.setInterval(() => { if (!document.hidden) pass(1); }, TICK);
+    return () => window.clearInterval(id);
+  }, [running]);
   if (!shift) return <Intro />;
   const here = S.here(shift), next = S.nextArrival(shift), mark = S.shiftScore(shift), over = S.finished(shift);
   const coming = shift.patients.filter((p) => p.arriveAt > shift.clock).sort((a, b) => a.arriveAt - b.arriveAt);
@@ -103,7 +114,8 @@ export function ShiftScreen() {
       <div className="page">
         {/* the state of the whole shift at a glance */}
         <section className="panel" style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 14 }}>
-          <div className="col" style={{ gap: 0, padding: "10px 20px", borderRadius: 18, background: "var(--card)", color: "var(--ink)", boxShadow: "0 5px 0 var(--lip)" }}><span className="mono" style={{ fontSize: 11, letterSpacing: ".06em", color: "var(--mut)" }}>SHIFT CLOCK</span><span className="mono" data-testid="clock" style={{ fontSize: 40, lineHeight: 1 }}>{clockText(shift.clock)}</span></div>
+          <div className="col" style={{ gap: 0, padding: "10px 20px", borderRadius: 18, background: "var(--card)", color: "var(--ink)", boxShadow: "0 5px 0 var(--lip)" }}><span className="mono" style={{ fontSize: 11, letterSpacing: ".06em", color: "var(--mut)", display: "flex", alignItems: "center", gap: 6 }}>{running && <span className="tw" aria-hidden="true" style={{ width: 8, height: 8, borderRadius: "50%", background: "#FF5A36", animationDuration: ".7s" }} />}SHIFT CLOCK · {over ? "OVER" : running ? "LIVE" : "PAUSED"}</span><span className="mono" data-testid="clock" style={{ fontSize: 40, lineHeight: 1 }}>{clockText(shift.clock)}</span>
+            <span aria-hidden="true" style={{ display: "block", height: 5, marginTop: 6, borderRadius: 999, background: "var(--card2)", overflow: "hidden" }}>{running && <span key={shift.clock} style={{ display: "block", height: "100%", borderRadius: 999, background: "#FF7A59", animation: `tickfill ${TICK}ms linear` }} />}</span></div>
           {tile("In the bay", `${here.length} of ${shift.patients.length}`)}{tile("Seen", String(seen))}{tile("Marked", mark.seen ? `${mark.seen} · avg ${mark.average}` : "0")}
           {mark.lateFor > 0 && tile("Got worse waiting", String(mark.lateFor), "#FF7A59", "#1B1F4A")}
           <div className="col" style={{ flex: "1 1 260px", minWidth: 0, gap: 6 }}>
@@ -113,7 +125,7 @@ export function ShiftScreen() {
               {next && <svg width="46" height="30" viewBox="0 0 46 30" style={{ position: "absolute", top: 2, left: `calc(${onRoad * 100}% - ${onRoad * 46}px)`, transition: "left .6s ease-out" }}><rect x="1" y="6" width="30" height="17" rx="4" fill="#FFFFFF" /><path d="M31 11h8l5 6v6H31z" fill="#FFFFFF" /><rect x="1" y="16" width="43" height="4" fill="#FF7A59" /><rect x="33" y="12" width="6" height="5" rx="1" fill="#9AD7FF" /><rect className="tw" x="12" y="2" width="8" height="5" rx="2" fill="#FF5A36" style={{ animationDuration: ".4s" }} /><path d="M13 9h4v3h3v4h-3v3h-4v-3h-3v-4h3z" fill="#FF5A36" transform="scale(.55) translate(14 8)" /><circle cx="10" cy="24" r="4.500" fill="#1B1F4A" /><circle cx="35" cy="24" r="4.500" fill="#1B1F4A" /></svg>}
             </div>
           </div>
-          <div className="row" style={{ gap: 8 }}>{!over && <button className="btn btn-dark" onClick={() => pass(5)}>Let 5 minutes pass</button>}<button className="btn btn-dark" onClick={() => setState({ shift: undefined, current: undefined })}>End the shift</button></div>
+          <div className="row" style={{ gap: 8 }}>{!over && <button className="btn btn-dark" aria-pressed={!live} onClick={() => setSettings({ shiftLive: !live })}>{live ? "Pause the clock" : "Resume the clock"}</button>}{!over && <button className="btn btn-dark" onClick={() => pass(5)}>Let 5 minutes pass</button>}<button className="btn btn-dark" onClick={() => setState({ shift: undefined, current: undefined })}>End the shift</button></div>
         </section>
 
         {over && (

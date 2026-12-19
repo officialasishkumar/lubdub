@@ -68,7 +68,7 @@ Gathering 30, Decisions 40, Efficiency 15, Communication 15. The mark is calcula
 - **Screens that draw themselves**: each composed screen appears the way OpenUI streams one, the frame first and then each part.
 - **The same patients in a case list**, with filters and your best score, so nothing depends on driving.
 - **The consultation**: ask (tap, type or speak), examine by area and method, order from a catalogue of 22 tests with costs and waiting times, read results, keep notes, rank what you suspect and tag findings to it, then commit to a diagnosis, supporting findings, treatment and disposition. Urgent treatments can be given early, on the clock.
-- **An emergency shift**: all six patients arrive over twenty minutes and share one clock. You choose who to see and in what order; tests keep cooking while you are with someone else, and a patient left waiting too long gets worse and costs marks.
+- **An emergency shift**: all six patients arrive over twenty minutes and share one clock. You choose who to see and in what order. In the bay the clock runs by itself, a minute every few seconds, and can be paused; with a patient it moves only when you act. Tests keep cooking while you are with someone else, and a patient left waiting too long gets worse and costs marks.
 - **Three levels**: Study (suggested questions, hints, explanations of hard words), Exam and Hard (neither).
 - **Closing**: a four-part handover with a reply from the receiving team.
 - **After the case**: debrief, an expert replay that shows which steps you did and when, a skill profile with a streak, a weak-spot question, a case of the day, printing and a line to share.
@@ -106,7 +106,7 @@ The first time speech is used the server fetches the Kokoro model from Hugging F
 ```bash
 npm test                                 # 38 unit tests: engine, marking, the shared shift clock, case checks, composer, screen validation, voices
 npx playwright install chromium          # once
-npm run e2e                              # 4 browser tests: a full case, a late critical step, every case and level, an emergency shift
+npm run e2e                              # 5 browser tests: a full case, a late critical step, every case and level, an emergency shift, the live shift clock
 npx tsx scripts/live-check.ts            # with a model configured: asks it for one screen of each kind
 ```
 

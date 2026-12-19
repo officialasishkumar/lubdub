@@ -4,7 +4,7 @@ import { advance, finish, type Shift } from "./engine/shift";
 
 // Everything a student does is kept on their own device, in the browser's storage. There are no accounts.
 
-export interface Settings { theme: "night" | "day"; sound: boolean; speech: boolean; timing: "clock" | "instant"; level: Level; tourDone: boolean }
+export interface Settings { theme: "night" | "day"; sound: boolean; speech: boolean; timing: "clock" | "instant"; level: Level; tourDone: boolean; /** Does the shift clock run by itself while you are in the emergency bay? */ shiftLive: boolean }
 /** One screen that was composed, with the OpenUI Lang behind it. */
 export interface LogEntry { id: string; at: number; kind: string; asked: string; came: string; source: "model" | "built-in"; model?: string; ms: number; program: string; note?: string }
 export interface State {
@@ -19,7 +19,7 @@ export interface State {
 
 const KEY = "lubdub:v1";
 const fresh = (): State => ({
-  settings: { theme: "night", sound: true, speech: true, timing: "clock", level: "study", tourDone: false },
+  settings: { theme: "night", sound: true, speech: true, timing: "clock", level: "study", tourDone: false, shiftLive: true },
   attempts: [], log: [], streak: { last: "", run: 0, best: 0 },
 });
 function load(): State {
