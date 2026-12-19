@@ -208,3 +208,49 @@ test("every case opens, and the clinic, hints, levels and themes work", async ({
   await page.goto("/#/play/ask");
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/06-ask-day.png`, fullPage: true });
 });
+
+test("an emergency shift: one clock for everyone", async ({ page }) => {
+  await page.goto("/#/shift");
+  await page.getByRole("button", { name: /Start the shift/ }).click();
+  await expect(page.getByRole("heading", { name: "Emergency bay" })).toBeVisible();
+  await expect(page.getByText("1 here · more arriving")).toBeVisible();
+
+  // See the first patient and order a test that takes five minutes.
+  await page.getByRole("button", { name: "See now" }).click();
+  await expect(page.getByRole("heading", { name: "Start with" })).toBeVisible();
+  await page.getByRole("link", { name: /Order tests/ }).click();
+  await page.getByRole("button", { name: "Add Heart tracing" }).click();
+  await page.getByRole("button", { name: /Order 1 test/ }).click();
+  await page.getByRole("link", { name: /Back to the emergency bay/ }).click();
+  await expect(page.getByText("Waiting for results")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Heart tracing · Ramesh/ })).toContainText("5 min");
+
+  // Time spent with a second patient passes for the first: his tracing comes back meanwhile.
+  await page.getByRole("button", { name: "See", exact: true }).click();
+  await expect(page.getByText("Arjun, 19").first()).toBeVisible();
+  for (let i = 0; i < 5; i++) { await page.locator(".qgrid .q").first().click(); await expect(page.getByTestId("clock")).toHaveText(`00:0${i + 2}`); }
+  await expect(page.getByRole("status").filter({ hasText: /is getting worse|is ready/ })).toHaveCount(0);
+  await page.getByRole("link", { name: /Back to the emergency bay/ }).click();
+  await expect(page.getByText("Results ready")).toBeVisible();
+  await expect(page.getByText("4 here · more arriving")).toBeVisible();
+
+  // A critical patient nobody has seen raises the alarm.
+  await page.getByRole("button", { name: "Let 5 minutes pass" }).click();
+  await expect(page.getByRole("alert")).toContainText(/Kabir is still waiting/);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/04-shift.png`, fullPage: true });
+
+  // Finish the first patient; he comes back to the bay marked.
+  await page.getByRole("button", { name: /Heart tracing · Ramesh/ }).click();
+  await page.getByRole("link", { name: /Decide/ }).click();
+  await page.getByRole("radio", { name: "Heart attack" }).check();
+  for (const [s, n] of [["aspirin", /^Aspirin/], ["blocked artery", /Urgent procedure/]] as const) { await page.getByLabel("Search treatments").fill(s); await page.getByRole("button", { name: n }).click(); }
+  await page.getByRole("radio", { name: "Admit" }).check();
+  await page.getByRole("button", { name: "Confirm my decision →" }).click();
+  await page.getByRole("button", { name: "Yes, confirm →" }).click();
+  for (const n of [/He is having a heart attack/, /Heavy chest pain going/, /The heart tracing shows/, /He has had aspirin/]) await page.getByRole("button", { name: n }).click();
+  await page.getByRole("button", { name: /Finish · see how you did/ }).click();
+  await expect(page.getByRole("heading", { name: "Four areas" })).toBeVisible();
+  await page.getByRole("link", { name: /Back to the emergency bay/ }).click();
+  await expect(page.getByText(/Marked \d+/)).toBeVisible();
+  await expect(page.getByText(/1 of 6 patients marked/)).toBeVisible();
+});

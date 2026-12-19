@@ -22,6 +22,7 @@ export function TopBar({ crumb, clock }: { crumb: string; clock?: number }) {
         {inCase && <a href="#/play/ask" style={navLink}>Your patient</a>}
         <a href="#/clinic" style={navLink}>Clinic</a>
         <a href="#/cases" style={navLink}>Cases</a>
+        <a href="#/shift" style={navLink}>Shift</a>
         <a href="#/profile" style={navLink}>Profile</a>
         <a href="#/behind" style={navLink}>Behind the scenes</a>
         <a href="#/settings" style={navLink}>Settings</a>

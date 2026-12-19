@@ -10,7 +10,7 @@ import { Avatar, Empty, NAME, PatientStrip, TopBar, TourCard } from "../ui/chrom
 
 export function beginCase(c: CaseFile): void {
   const s = getState().settings;
-  setState({ current: start(c, s.level, s.timing, `${c.id}-${Date.now().toString(36)}`, Date.now()), log: [] });
+  setState({ current: start(c, s.level, s.timing, `${c.id}-${Date.now().toString(36)}`, Date.now()), shift: undefined, log: [] });
   go("play/ask");
 }
 export const caseOfTheDay = () => CASES[Math.floor(Date.now() / 86_400_000) % CASES.length];
@@ -95,6 +95,7 @@ export function Clinic() {
             </section>
             <section className="panel">
               <h2 className="h2">How do you want to play?</h2>
+              <div role="group" aria-label="Mode" className="row" style={{ gap: 8 }}><button className="btn btn-dark" aria-pressed="true">Clinic · one patient</button><a className="btn btn-dark" href="#/shift">Emergency shift</a></div>
               <div role="group" aria-label="Level" className="row" style={{ gap: 8 }}>{LEVELS.map(([id, label]) => <button key={id} className="btn btn-dark" aria-pressed={level === id} onClick={() => setSettings({ level: id })}>{label}</button>)}</div>
               <span className="fgm" style={{ fontSize: 14 }}>Study gives suggested questions, hints and explanations. Exam has no suggestions or hints. Hard is the same, and the patient is not in a hurry to help.</span>
             </section>

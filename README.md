@@ -60,6 +60,7 @@ Gathering 30, Decisions 40, Efficiency 15, Communication 15. The mark is calcula
 - **Six core cases**: chest pain, breathlessness, abdominal pain, fever and cough, vomiting and thirst, sudden weakness on one side. Each has 15 to 18 history facts, examination findings, test results, look-alike diagnoses, treatments that are essential, acceptable or harmful, a critical step with a time limit, an expert's run, and a handover.
 - **A clinic to walk around**, and the same patients in a case list with filters and your best score.
 - **The consultation**: ask (tap, type or speak), examine by area and method, order from a catalogue of 22 tests with costs and waiting times, read results, keep notes, rank what you suspect and tag findings to it, then commit to a diagnosis, supporting findings, treatment and disposition. Urgent treatments can be given early, on the clock.
+- **An emergency shift**: all six patients arrive over twenty minutes and share one clock. You choose who to see and in what order; tests keep cooking while you are with someone else, and a patient left waiting too long gets worse and costs marks.
 - **Three levels**: Study (suggested questions, hints, explanations of hard words), Exam and Hard (neither).
 - **Closing**: a four-part handover with a reply from the receiving team.
 - **After the case**: debrief, an expert replay that shows which steps you did and when, a skill profile with a streak, a weak-spot question, a case of the day, printing and a line to share.
@@ -72,7 +73,7 @@ Gathering 30, Decisions 40, Efficiency 15, Communication 15. The mark is calcula
 - Heart, breath and bowel sounds are **synthesised in the browser**, not recordings. Heart tracings are **drawn from the case**, not real recordings. Scan pictures are **drawings**; the finding is in the report.
 - Test prices are invented practice prices.
 - Spoken questions need a browser with speech recognition (Chrome).
-- Not built: a multi-patient emergency shift, a case builder and class codes for teachers, generated cases beyond the six, Hindi, and guideline citations.
+- Not built: a case builder and class codes for teachers, generated cases beyond the six, Hindi, and guideline citations.
 
 ## Run it
 
@@ -92,9 +93,9 @@ npm run build && npm start    # one server for the app and the API, on :8787
 ## Test it
 
 ```bash
-npm test                                 # 27 unit tests: engine, marking, case checks, composer, screen validation
+npm test                                 # 32 unit tests: engine, marking, the shared shift clock, case checks, composer, screen validation
 npx playwright install chromium          # once
-npm run e2e                              # 3 browser tests: a full case, a late critical step, every case and level
+npm run e2e                              # 4 browser tests: a full case, a late critical step, every case and level, an emergency shift
 npx tsx scripts/live-check.ts            # with a model configured: asks it for one screen of each kind
 ```
 
@@ -106,7 +107,7 @@ The browser tests run the built app with no model, so they prove every screen wo
 src/engine/     cases' shape, catalogue, the encounter (pure functions), marking, case checks
 src/cases/      the six cases
 src/openui/     the component library, the built-in composer, validation, the client
-src/screens/    start, clinic, case list, brief, consultation, closing, debrief, replay, profile, behind the scenes, settings
+src/screens/    start, clinic, case list, emergency shift, brief, consultation, closing, debrief, replay, profile, behind the scenes, settings
 src/ui/         shared pieces, sounds, speech, the tracing drawing
 src/art/        illustrations
 server/         the model endpoint and its prompts

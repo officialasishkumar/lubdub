@@ -6,7 +6,8 @@ import type { AreaId, CaseFile, Disposition, Encounter, MethodId, TestKind, Trea
 import { composeStage } from "../openui/client";
 import { readyTests } from "../openui/compose";
 import { StageView, Thinking } from "../openui/StageView";
-import { go, setState, useStore } from "../store";
+import { getState, go, setState, useStore } from "../store";
+import { advance, worse } from "../engine/shift";
 import { Empty, Mascot, PatientStrip, TopBar, TourCard } from "../ui/chrome";
 import { canListen, listen } from "../ui/speech";
 
@@ -24,7 +25,7 @@ export function Play({ step }: { step: string }) {
   const c = e ? caseById(e.caseId) : undefined;
   if (!e || !c) return <><TopBar crumb="No patient" /><Empty title="No patient yet" text="Pick someone from the case list, or walk into the clinic and go up to a patient." to="cases" cta="Pick a patient" /></>;
   if (e.decision) return <><TopBar crumb={`Clinic mode · ${LEVEL[e.level]}`} clock={e.clock} /><Empty title="Your decision is confirmed" text="The case cannot be changed now. Close the consultation to see how you did." to="close" cta="Close the consultation" /></>;
-  return <Consult c={c} e={e} step={["ask", "examine", "tests", "results", "notes", "decide"].includes(step) ? step : "ask"} />;
+  return <Consult key={e.id} c={c} e={e} step={["ask", "examine", "tests", "results", "notes", "decide"].includes(step) ? step : "ask"} />;
 }
 
 function Consult({ c, e, step }: { c: CaseFile; e: Encounter; step: string }) {
@@ -42,8 +43,13 @@ function Consult({ c, e, step }: { c: CaseFile; e: Encounter; step: string }) {
     const before = live.current;
     if (next === before) return;
     live.current = next;
-    setState({ current: next });
+    const shift = getState().shift;
+    const mine = shift?.patients.some((p) => p.encounter?.id === next.id) ? shift : undefined;
+    const moved = mine ? advance(mine, next.clock, next) : undefined;
+    setState(moved ? { current: next, shift: moved } : { current: next });
+    const other = moved?.patients.find((p, i) => p.encounter?.id !== next.id && worse(p) && !worse(mine!.patients[i]));
     if (next.worsened && !before.worsened) say(c.worsens!.message);
+    else if (other) say(`${caseById(other.caseId)!.name} is getting worse in the emergency bay.`);
     else {
       const fresh = E.unread(next).filter((o) => !E.unread(before).some((b) => b.test === o.test));
       const names = fresh.map((o) => testDef(o.test)!.name);
@@ -104,10 +110,12 @@ function Consult({ c, e, step }: { c: CaseFile; e: Encounter; step: string }) {
   }, [step, readyKey]);
 
   const badge = { results: E.unread(e).length };
+  const inShift = useStore((x) => !!x.shift?.patients.some((p) => p.encounter?.id === e.id));
   return (
     <>
-      <TopBar crumb={`Clinic mode · ${LEVEL[e.level]}`} clock={e.clock} />
+      <TopBar crumb={`${inShift ? "Emergency shift" : "Clinic mode"} · ${LEVEL[e.level]}`} clock={e.clock} />
       <div className="page">
+        {inShift && <div className="row noprint"><a className="btn btn-dark" href="#/shift">← Back to the emergency bay</a><span className="fgm">One clock runs for everyone. Time you spend here passes for the others too.</span></div>}
         <PatientStrip c={c} e={e} step={step} badge={badge} onRecheck={() => update(E.recheck(c, live.current))} />
         {step === "ask" && <AskStep c={c} e={e} k={k} busy={busy} who={who} switchWho={switchWho} askFact={askFact} askTyped={askTyped} hint={hint} specialist={specialist} update={update} />}
         {step === "examine" && <ExamineStep c={c} e={e} k={k} busy={busy} examine={examine} />}

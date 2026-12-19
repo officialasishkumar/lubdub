@@ -15,13 +15,24 @@ export function vitalsLine(v: Vitals): string {
   return `Heart rate ${v.hr}, blood pressure ${vitalText("bp", v)}, oxygen ${v.spo2}%`;
 }
 
-export function start(c: CaseFile, level: Level, timing: "clock" | "instant", id: string, now: number): Encounter {
+/** `at` is the minute on the clock when the student first sees the patient; `arrived` is when the patient came in. */
+export function start(c: CaseFile, level: Level, timing: "clock" | "instant", id: string, now: number, at = 0, arrived = at): Encounter {
   return {
-    id, caseId: c.id, level, timing, startedAt: now, clock: 0,
+    id, caseId: c.id, level, timing, startedAt: now, clock: at, t0: arrived,
     asked: [], unmatched: 0, examined: [], orders: [], given: [],
-    notes: [{ at: 0, kind: "vitals", text: vitalsLine(c.vitals), abnormal: false }],
+    notes: [{ at, kind: "vitals", text: vitalsLine(c.vitals), abnormal: false }],
     suspects: [], hints: 0, worsened: false, closing: {}, ownWords: {}, steps: [], done: false,
   };
+}
+
+/** Minutes since the patient arrived. */
+export const sinceArrival = (e: Encounter, at = e.clock) => at - (e.t0 ?? 0);
+/** Time passing with nothing done for this patient, as when the student is with someone else. */
+export function idle(c: CaseFile, e0: Encounter, min: number): Encounter {
+  if (min <= 0 || e0.done) return e0;
+  const e = copy(e0);
+  tick(c, e, min);
+  return e;
 }
 
 /** The minute the critical step was done, if it has been. */
@@ -31,7 +42,7 @@ export function criticalAt(c: CaseFile, e: Encounter): number | undefined {
 
 function tick(c: CaseFile, e: Encounter, min: number): void {
   e.clock += min;
-  if (c.worsens && !e.worsened && !e.decision && e.clock >= c.worsens.afterMin && criticalAt(c, e) === undefined) {
+  if (c.worsens && !e.worsened && !e.decision && e.clock - (e.t0 ?? 0) >= c.worsens.afterMin && criticalAt(c, e) === undefined) {
     e.worsened = true;
     e.notes.push({ at: e.clock, kind: "alert", text: c.worsens.message, abnormal: true });
     e.steps.push({ at: e.clock, label: `${c.name} got worse` });

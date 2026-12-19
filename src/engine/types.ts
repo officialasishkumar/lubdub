@@ -120,6 +120,8 @@ export interface Encounter {
   startedAt: number;
   /** Case clock, in simulated minutes. */
   clock: number;
+  /** The minute the patient arrived. 0 for a single case; later for patients in an emergency shift, who share one clock. */
+  t0?: number;
   asked: string[];
   /** Questions typed in the student's own words that matched nothing stored. */
   unmatched: number;

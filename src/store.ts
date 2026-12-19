@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { Attempt, Encounter, Level } from "./engine/types";
+import { advance, finish, type Shift } from "./engine/shift";
 
 // Everything a student does is kept on their own device, in the browser's storage. There are no accounts.
 
@@ -10,6 +11,8 @@ export interface State {
   settings: Settings;
   attempts: Attempt[];
   current?: Encounter;
+  /** An emergency shift in progress, if there is one. */
+  shift?: Shift;
   log: LogEntry[];
   streak: { last: string; run: number; best: number };
 }
@@ -50,7 +53,8 @@ export function saveAttempt(a: Attempt): void {
     const y = new Date(); y.setDate(y.getDate() - 1);
     const yesterday = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, "0")}-${String(y.getDate()).padStart(2, "0")}`;
     const run = s.streak.last === t ? s.streak.run : s.streak.last === yesterday ? s.streak.run + 1 : 1;
-    return { attempts: [...s.attempts, a].slice(-60), current: undefined, streak: { last: t, run, best: Math.max(s.streak.best, run) } };
+    const shift = s.shift?.patients.some((p) => p.encounter?.id === a.id) ? advance(finish(s.shift, a.id, a.id, a.debrief.total), a.encounter.clock) : s.shift;
+    return { attempts: [...s.attempts, a].slice(-60), current: undefined, shift, streak: { last: t, run, best: Math.max(s.streak.best, run) } };
   });
 }
 export const bestScore = (attempts: Attempt[], caseId: string) => attempts.filter((a) => a.caseId === caseId).reduce<number | undefined>((m, a) => (m === undefined || a.debrief.total > m ? a.debrief.total : m), undefined);

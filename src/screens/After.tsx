@@ -39,7 +39,7 @@ export function Close() {
   };
   return (
     <>
-      <TopBar crumb={`Clinic mode · ${LEVEL[e.level]}`} clock={e.clock} />
+      <TopBar crumb={`Closing · ${LEVEL[e.level]}`} clock={e.clock} />
       <div className="page">
         <PatientStrip c={c} e={e} />
         <TourCard step={6} />
@@ -74,6 +74,7 @@ export function DebriefScreen({ id }: { id: string }) {
   const count = useStore((s) => (a ? s.attempts.filter((x) => x.caseId === a.caseId && x.at <= a.at).length : 0));
   const [, force] = useState(0);
   const [copied, setCopied] = useState(false);
+  const inShift = useStore((s) => !!a && !!s.shift?.patients.some((p) => p.attemptId === a.id));
   const c = a ? caseById(a.caseId) : undefined;
   useEffect(() => {
     if (!a || !c || debriefs.has(a.id)) return;
@@ -91,9 +92,10 @@ export function DebriefScreen({ id }: { id: string }) {
         <TourCard step={7} />
         {program ? <StageView program={program} c={c} e={a.encounter} debrief={a.debrief} /> : <Thinking who="Your debrief" />}
         <div className="row noprint">
-          <a className="btn btn-primary" href={`#/replay/${a.id}`} onClick={() => setSettings({ tourDone: true })}>Watch how an expert ran it →</a>
-          <button className="btn btn-dark" onClick={() => beginCase(c)}>Retry this case</button>
-          <a className="btn btn-dark" href="#/cases">Next patient</a>
+          {inShift && <a className="btn btn-primary" href="#/shift">← Back to the emergency bay</a>}
+          <a className={inShift ? "btn btn-dark" : "btn btn-primary"} href={`#/replay/${a.id}`} onClick={() => setSettings({ tourDone: true })}>Watch how an expert ran it →</a>
+          {!inShift && <button className="btn btn-dark" onClick={() => beginCase(c)}>Retry this case</button>}
+          {!inShift && <a className="btn btn-dark" href="#/cases">Next patient</a>}
           <button className="btn btn-dark" style={{ marginLeft: "auto" }} onClick={() => window.print()}>Save as a document</button>
           <button className="btn btn-dark" onClick={() => { void navigator.clipboard?.writeText(share).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 2500); }); }}>{copied ? "Copied" : "Copy result to share"}</button>
         </div>

@@ -53,7 +53,8 @@ export function score(c: CaseFile, e: Encounter, judged: Judged = {}): Debrief {
   // Efficiency
   const wasted = ordered.filter((t) => !c.tests[t]?.needed && !c.tests[t]?.fair);
   for (const t of wasted) unneeded.push({ text: testDef(t)!.name, kind: "Test" });
-  const critMin = criticalAt(c, e);
+  const critAbs = criticalAt(c, e);
+  const critMin = critAbs === undefined ? undefined : critAbs - (e.t0 ?? 0); // minutes after the patient arrived
   const inTime = critMin !== undefined && critMin <= c.criticalStep.withinMin;
   const efficiency: AreaScore = { got: Math.max(0, 6 - 3 * wasted.length) + (inTime ? 6 : critMin !== undefined ? 3 : 0) + (e.worsened ? 0 : 3), of: 15 };
 
