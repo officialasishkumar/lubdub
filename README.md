@@ -81,7 +81,7 @@ Node 22 or newer.
 
 ```bash
 npm install
-npm run dev        # app on http://localhost:5173, server on :8787
+npm run dev        # app on http://localhost:5180, server on :8787
 ```
 
 With nothing else, the built-in composer writes every screen. To have a model compose them, copy `.env.example` to `.env` and fill in a key for any OpenAI-compatible endpoint (the OpenUI gateway by default; Gemini's compatible endpoint also works). The key stays on the server.
