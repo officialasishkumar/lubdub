@@ -32,7 +32,17 @@ function summarise(program: string): string {
   return used.join(", ") || "an empty screen";
 }
 
-export async function composeStage(c: CaseFile, r: StageRequest): Promise<Composed> {
+// The same screen asked for twice at the same moment is composed once and shared.
+const underway = new Map<string, Promise<Composed>>();
+export function composeStage(c: CaseFile, r: StageRequest): Promise<Composed> {
+  const key = JSON.stringify(r);
+  const running = underway.get(key);
+  if (running) return running;
+  const job = composeOnce(c, r).finally(() => underway.delete(key));
+  underway.set(key, job);
+  return job;
+}
+async function composeOnce(c: CaseFile, r: StageRequest): Promise<Composed> {
   const started = performance.now();
   let out: Composed | undefined;
   let note: string | undefined;
