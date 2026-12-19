@@ -16,12 +16,15 @@ export function modelName(): Promise<string | null> {
 
 export interface Composed { program: string; source: "model" | "built-in"; fact?: string; note?: string }
 
-const LABEL: Record<string, string> = { ask: "Patient answer and next questions", examine: "Examination finding", results: "Result presentation", debrief: "Debrief", hint: "Hint" };
+const LABEL: Record<string, string> = { ask: "Patient answer and next questions", examine: "Examination finding", results: "Result presentation", debrief: "Debrief", hint: "Hint", consult: "Specialist opinion", reply: "Handover reply", review: "Weak-spot review" };
 function describe(c: CaseFile, r: StageRequest): string {
   if (r.kind === "ask") return r.fact ? `${c.name}'s wording of a stored fact, and what to ask next` : r.typed ? `which stored fact “${r.typed.slice(0, 60)}” is asking about` : "opening questions";
   if (r.kind === "examine") return `how to show: ${r.area}, ${r.method}`;
   if (r.kind === "results") return "how to lay out the results that are ready";
   if (r.kind === "debrief") return "how to arrange the debrief and explain the case";
+  if (r.kind === "consult") return "the specialist's opinion on what to do next";
+  if (r.kind === "reply") return "what the listener says back to the closing words";
+  if (r.kind === "review") return "a review question about something that was skipped";
   return "a nudge that does not give the answer away";
 }
 function summarise(program: string): string {

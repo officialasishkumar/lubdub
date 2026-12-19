@@ -16,7 +16,7 @@ const KEY = process.env.LLM_API_KEY ?? "";
 const BASE = (process.env.LLM_BASE_URL ?? "https://api.thesys.dev/v1").replace(/\/$/, "");
 const MODEL = process.env.LLM_MODEL ?? "";
 const on = () => !!KEY && !!MODEL && process.env.LUBDUB_NO_MODEL !== "1";
-const KINDS = ["ask", "examine", "results", "debrief", "hint"];
+const KINDS = ["ask", "examine", "results", "debrief", "hint", "consult", "reply", "review"];
 
 async function chat(system: string, user: string, signal: AbortSignal): Promise<string> {
   const res = await fetch(`${BASE}/chat/completions`, {

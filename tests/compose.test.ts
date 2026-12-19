@@ -89,3 +89,33 @@ describe("a composed screen is checked before it is shown", () => {
     expect(bad(`this is not a program`).ok).toBe(false);
   });
 });
+
+describe("the three later answers are composed screens too", () => {
+  const done = (k: (typeof CASES)[number], asked: string[]) => { let e = E.start(k, "study", "instant", "t", 0); for (const id of asked) e = E.ask(k, e, id); e = E.decide(k, e, { dx: k.dx, findings: [], treatments: [], disposition: k.disposition }); return e; };
+  it("the built-in composer writes a valid specialist opinion, handover reply and review question for every case", () => {
+    for (const k of CASES) {
+      const e = done(k, [k.history[0].id]);
+      for (const r of [{ kind: "consult" as const, caseId: k.id, e }, { kind: "reply" as const, caseId: k.id, e, closing: Object.fromEntries(k.closing.map((p) => [p.key, "strong" as const])) }, { kind: "reply" as const, caseId: k.id, e, closing: Object.fromEntries(k.closing.map((p) => [p.key, "weak" as const])) }, { kind: "review" as const, caseId: k.id, e }]) {
+        const program = composeLocal(k, r);
+        clean(program);
+        expect(validateStage(k, r, program), `${k.id} ${r.kind}`).toMatchObject({ ok: true });
+      }
+    }
+  });
+  it("holds a handover reply to the tone the student earned", () => {
+    const k = CASES[0], e = done(k, []);
+    const weak = { kind: "reply" as const, caseId: k.id, e, closing: { S: "weak" as const, B: "weak" as const, A: "strong" as const, R: "weak" as const } };
+    expect(validateStage(k, weak, `root = Stage([r])\nr = ReplyCard("Receiving team", "Understood, we are ready.", "ready")`).reason).toMatch(/wrong tone/);
+    expect(validateStage(k, weak, `root = Stage([r])\nr = ReplyCard("Receiving team", "What is wrong with him, and what has he had?", "needs")`).ok).toBe(true);
+  });
+  it("only accepts a review question built from one skipped fact that mattered and two that did not", () => {
+    const k = CASES[0], e = done(k, ["spread"]);
+    const r = { kind: "review" as const, caseId: k.id, e };
+    const quiz = (a: string, b: string, c3: string) => `root = Stage([q])\nq = Quiz("A man has chest pain. Which question mattered?", [c1, c2, c3])\nc1 = Choice("${a}", "One?", "Why.")\nc2 = Choice("${b}", "Two?", "Why.")\nc3 = Choice("${c3}", "Three?", "Why.")`;
+    expect(validateStage(k, r, quiz("travel", "onset", "allergy")).ok).toBe(true);
+    expect(validateStage(k, r, quiz("onset", "smoke", "travel")).reason).toMatch(/exactly one choice/); // two that mattered
+    expect(validateStage(k, r, quiz("travel", "spread", "allergy")).reason).toMatch(/exactly one choice/); // "spread" was asked, so nothing here was skipped
+    expect(validateStage(k, r, quiz("travel", "invented", "allergy")).reason).toMatch(/not in the case/);
+    expect(validateStage(k, r, quiz("travel", "onset", "allergy").replace("A man has chest pain", "This heart attack")).reason).toMatch(/diagnosis/);
+  });
+});

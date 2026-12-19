@@ -6,7 +6,7 @@ import { criticalAt, findingFor, pending, resultFor } from "../engine/encounter"
 // so every screen works with no model at all. With a model configured the server composes
 // instead and this is the fallback when its output is rejected.
 
-export type StageKind = "ask" | "examine" | "results" | "debrief" | "hint";
+export type StageKind = "ask" | "examine" | "results" | "debrief" | "hint" | "consult" | "reply" | "review";
 export interface StageRequest {
   kind: StageKind;
   caseId: string;
@@ -19,6 +19,9 @@ export interface StageRequest {
   area?: AreaId;
   method?: MethodId;
   debrief?: Debrief;
+  /** reply: what the student chose for each closing part, and anything said in their own words. */
+  closing?: Record<string, "strong" | "weak" | "own">;
+  ownWords?: Record<string, string>;
 }
 
 const q = (s: string) => JSON.stringify(s);
@@ -130,6 +133,30 @@ function hintStage(c: CaseFile, r: StageRequest): string {
   return `root = Stage([tip])\ntip = Tip("A nudge from your senior", ${q(text)})`;
 }
 
+/** The specialist names the single most useful next action. No marks are lost; five minutes are. */
+export function consultText(c: CaseFile, e: Encounter): string {
+  if (criticalAt(c, e) === undefined) return `Do not wait. I would want ${c.criticalStep.label.replace(/^./, (x) => x.toLowerCase())}.`;
+  const need = Object.keys(c.tests).find((t) => c.tests[t].needed && !e.orders.some((o) => o.test === t));
+  return need ? `Good so far. I would also want: ${testDef(need)!.name.toLowerCase()}.` : "You have done the important things. Make your decision.";
+}
+/** Did the closing give the listener what they need? At least half the parts must be strong. */
+export function closingTone(c: CaseFile, r: StageRequest): "ready" | "needs" {
+  const strong = c.closing.filter((p) => r.closing?.[p.key] === "strong").length;
+  return strong * 2 >= c.closing.length ? "ready" : "needs";
+}
+export const closingSpeaker = (c: CaseFile) => (c.disposition === "admit" ? "Receiving team" : c.name);
+/** The fact a review question is built round: something that mattered and was not asked. */
+export function reviewFacts(c: CaseFile, e: Encounter): { right: Fact; decoys: Fact[] } | undefined {
+  const right = c.history.find((f) => f.relevant && !f.worry && !e.asked.includes(f.id)), decoys = c.history.filter((f) => !f.relevant).slice(0, 2);
+  return right && decoys.length === 2 ? { right, decoys } : undefined;
+}
+function reviewStage(c: CaseFile, r: StageRequest): string {
+  const x = reviewFacts(c, r.e);
+  if (!x) return `root = Stage([tip])\ntip = Tip("Nothing to review", "You asked every question that mattered in this case.")`;
+  const order = [x.decoys[0], x.right, x.decoys[1]];
+  return [`root = Stage([quiz])`, `quiz = Quiz(${q(`${c.name} came in with ${c.complaint.toLowerCase()}. Which of these questions mattered, and you skipped?`)}, [c1, c2, c3])`, ...order.map((f, i) => `c${i + 1} = Choice(${q(f.id)}, ${q(f.ask)}, ${q(f === x.right ? `It would have told you: ${f.note.replace(/^./, (y) => y.toLowerCase())}.` : "It changed nothing in this case.")})`)].join("\n");
+}
+
 export function composeLocal(c: CaseFile, r: StageRequest): string {
   switch (r.kind) {
     case "ask": return askStage(c, r);
@@ -137,5 +164,8 @@ export function composeLocal(c: CaseFile, r: StageRequest): string {
     case "results": return resultsStage(c, r);
     case "debrief": return debriefStage(c, r);
     case "hint": return hintStage(c, r);
+    case "consult": return `root = Stage([tip])\ntip = Tip("The specialist says", ${q(consultText(c, r.e))})`;
+    case "reply": { const tone = closingTone(c, r); return `root = Stage([reply])\nreply = ReplyCard(${q(closingSpeaker(c))}, ${q(tone === "ready" ? c.closingReply.strong : c.closingReply.weak)}, ${q(tone)})`; }
+    case "review": return reviewStage(c, r);
   }
 }

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { CASES, caseById } from "../cases";
-import { modelName } from "../openui/client";
-import { StageView } from "../openui/StageView";
+import { composeStage, modelName } from "../openui/client";
+import { reviewFacts } from "../openui/compose";
+import { StageView, Thinking } from "../openui/StageView";
 import { getState, resetAll, setSettings, useStore, type LogEntry } from "../store";
 import { Avatar, Empty, Mascot, TopBar } from "../ui/chrome";
 import { clockText } from "../engine/catalogue";
@@ -13,20 +14,18 @@ const AREAS = [["gathering", "Gathering"], ["decisions", "Decisions"], ["efficie
 export function Profile() {
   const attempts = useStore((s) => s.attempts);
   const streak = useStore((s) => s.streak);
-  const [answer, setAnswer] = useState<string | null>(null);
   const day = caseOfTheDay();
   const avg = (k: (typeof AREAS)[number][0]) => { const of = attempts.reduce((n, a) => n + a.debrief[k].of, 0); return { got: attempts.reduce((n, a) => n + a.debrief[k].got, 0), of }; };
   const missed = useMemo(() => { const m = new Map<string, { n: number; kind: string }>(); for (const a of attempts) for (const x of a.debrief.missed) m.set(x.text, { n: (m.get(x.text)?.n ?? 0) + 1, kind: x.kind }); return [...m].sort((a, b) => b[1].n - a[1].n).slice(0, 4); }, [attempts]);
-  // Weak-spot review: a question the student skipped in their latest attempt, among two that did not matter.
-  const quiz = useMemo(() => {
-    for (const a of [...attempts].reverse()) {
-      const c = caseById(a.caseId)!;
-      const skipped = c.history.find((f) => f.relevant && !f.worry && !a.encounter.asked.includes(f.id));
-      const decoys = c.history.filter((f) => !f.relevant).slice(0, 2);
-      if (skipped && decoys.length === 2) return { c, right: skipped, options: [decoys[0], skipped, decoys[1]] };
-    }
-    return undefined;
-  }, [attempts]);
+  // Weak-spot review: the latest attempt with a question that mattered and was skipped. The question is composed as its own screen.
+  const weak = useMemo(() => [...attempts].reverse().find((a) => reviewFacts(caseById(a.caseId)!, a.encounter)), [attempts]);
+  const [review, setReview] = useState<string | undefined>();
+  useEffect(() => {
+    if (!weak) { setReview(undefined); return; }
+    let live = true;
+    void composeStage(caseById(weak.caseId)!, { kind: "review", caseId: weak.caseId, e: weak.encounter }).then((out) => { if (live) setReview(out.program); });
+    return () => { live = false; };
+  }, [weak?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const bySpec = new Map<string, number[]>();
   for (const a of attempts) { const s = caseById(a.caseId)!.specialty; bySpec.set(s, [...(bySpec.get(s) ?? []), a.debrief.total]); }
   const weakest = bySpec.size > 1 ? [...bySpec].map(([s, v]) => [s, v.reduce((x, y) => x + y, 0) / v.length] as const).sort((a, b) => a[1] - b[1])[0] : undefined;
@@ -56,15 +55,7 @@ export function Profile() {
             <span className="mut" style={{ fontSize: 13 }}>{weakest ? `Your weakest specialty so far: ${weakest[0]}, averaging ${Math.round(weakest[1])}.` : "Your weakest specialty shows once you have played more than one."}</span>
           </section>
         </div>
-        {quiz && (
-          <section className="panel">
-            <span className="eyebrow">Weak-spot review · from your last attempt</span>
-            <h2 className="h2">{quiz.c.name} came in with {quiz.c.complaint.toLowerCase()}. Which of these questions mattered, and you skipped?</h2>
-            <div className="row" style={{ alignItems: "stretch" }}>{quiz.options.map((f) => { const picked = answer === f.id, right = f.id === quiz.right.id; return (
-              <button key={f.id} className="btn btn-dark" style={{ flex: "1 1 260px", minHeight: 64, whiteSpace: "normal", textAlign: "left", background: answer && right ? "#5BD6B3" : picked ? "#FF7A59" : undefined, color: answer && (right || picked) ? "#1B1F4A" : undefined }} onClick={() => setAnswer(f.id)}>{f.ask}{answer && right ? ` · Yes: ${quiz.right.note.replace(/^./, (x) => x.toLowerCase())}` : picked ? " · This one did not change anything" : ""}</button>
-            ); })}</div>
-          </section>
-        )}
+        {weak && (review ? <StageView program={review} c={caseById(weak.caseId)!} e={weak.encounter} /> : <Thinking who="Your review question" />)}
         {attempts.length > 0 && (
           <section className="card col" style={{ gap: 0 }}>
             <h2 className="h2" style={{ marginBottom: 8 }}>Past attempts</h2>

@@ -1,6 +1,6 @@
 import { createParser } from "@openuidev/react-lang";
 import type { CaseFile } from "../engine/types";
-import { readyTests, unasked, type StageRequest } from "./compose";
+import { closingTone, readyTests, reviewFacts, unasked, type StageRequest } from "./compose";
 import { library } from "./library";
 
 // A composed screen is checked before it is shown, whoever wrote it. The check is what lets a
@@ -14,6 +14,9 @@ const ALLOWED: Record<StageRequest["kind"], string[]> = {
   results: ["Stage", "Row", "Heading", "Tip", ...RESULT],
   debrief: ["Stage", "Row", "Heading", "Tip", "ScoreCard", "AreaBars", "CriticalStep", "Bill", "MissedList", "Explanation", "Timeline"],
   hint: ["Stage", "Tip"],
+  consult: ["Stage", "Tip"],
+  reply: ["Stage", "ReplyCard", "Tip"],
+  review: ["Stage", "Quiz", "Choice", "Tip"],
 };
 interface Node { typeName: string; props: Record<string, any> }
 
@@ -87,6 +90,26 @@ export function validateStage(c: CaseFile, r: StageRequest, program: string): Ve
   }
   if (r.kind === "debrief") {
     for (const need of ["ScoreCard", "AreaBars", "CriticalStep", "MissedList", "Explanation"]) if (of(need).length !== 1) return no(`needs exactly one ${need}`);
+    return { ok: true };
+  }
+  if (r.kind === "reply") {
+    const rep = of("ReplyCard");
+    if (rep.length !== 1) return no("needs exactly one ReplyCard");
+    if (rep[0].props.tone !== closingTone(c, r)) return no(`has the wrong tone; from what the student chose it must be "${closingTone(c, r)}"`);
+    if ((rep[0].props.text as string).length > 320) return no("the reply is too long to say aloud");
+    return { ok: true };
+  }
+  if (r.kind === "review") {
+    const x = reviewFacts(c, r.e);
+    if (!x) return of("Quiz").length ? no("asks a review question when there is nothing to review") : { ok: true };
+    const quiz = of("Quiz"), picks = of("Choice").map((n) => n.props.fact as string);
+    if (quiz.length !== 1) return no("needs exactly one Quiz");
+    if (picks.length !== 3 || new Set(picks).size !== 3) return no("a Quiz needs three different choices");
+    const facts = picks.map((id) => c.history.find((f) => f.id === id));
+    if (facts.some((f) => !f)) return no(`uses a fact id that is not in the case; choose from: ${[x.right, ...x.decoys].map((f) => f.id).join(", ")}`);
+    const rights = facts.filter((f) => f!.relevant && !r.e.asked.includes(f!.id));
+    if (rights.length !== 1 || facts.some((f) => f!.relevant && r.e.asked.includes(f!.id))) return no(`needs exactly one choice that mattered and was skipped, and two that did not matter; use: ${[x.right, ...x.decoys].map((f) => f.id).join(", ")}`);
+    if (`${quiz[0].props.question}`.toLowerCase().includes(dx)) return no("names the diagnosis in the question");
     return { ok: true };
   }
   const tips = of("Tip");

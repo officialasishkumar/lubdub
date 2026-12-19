@@ -3,7 +3,7 @@ import { caseById } from "../cases";
 import { clockText } from "../engine/catalogue";
 import * as E from "../engine/encounter";
 import { score } from "../engine/scoring";
-import type { ActionRef, Attempt } from "../engine/types";
+import type { ActionRef, Attempt, CaseFile, Decision, Encounter } from "../engine/types";
 import { composeStage, judgeClosing } from "../openui/client";
 import { StageView, Thinking } from "../openui/StageView";
 import { go, saveAttempt, setSettings, useStore } from "../store";
@@ -17,17 +17,34 @@ const strongFirst = (seed: string) => [...seed].reduce((n, ch) => n + ch.charCod
 export function Close() {
   const e = useStore((s) => s.current);
   const c = e ? caseById(e.caseId) : undefined;
+  if (!e || !c) return <><TopBar crumb="No patient" /><Empty title="No consultation to close" text="Pick a patient first." to="cases" cta="Pick a patient" /></>;
+  if (!e.decision) return <><TopBar crumb={`Clinic mode · ${LEVEL[e.level]}`} clock={e.clock} /><Empty title="Decide first" text="You close a consultation after you have confirmed a diagnosis, a treatment and where the patient goes." to="play/decide" cta="Go to Decide" /></>;
+  return <Closing key={e.id} c={c} e={e} decision={e.decision} />;
+}
+
+function Closing({ c, e, decision }: { c: CaseFile; e: Encounter; decision: Decision }) {
   const [pick, setPick] = useState<Record<string, "strong" | "weak" | "own">>({});
   const [own, setOwn] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  if (!e || !c) return <><TopBar crumb="No patient" /><Empty title="No consultation to close" text="Pick a patient first." to="cases" cta="Pick a patient" /></>;
-  if (!e.decision) return <><TopBar crumb={`Clinic mode · ${LEVEL[e.level]}`} clock={e.clock} /><Empty title="Decide first" text="You close a consultation after you have confirmed a diagnosis, a treatment and where the patient goes." to="play/decide" cta="Go to Decide" /></>;
-  const admit = e.decision.disposition === "admit";
+  const [reply, setReply] = useState<string | undefined>();
+  const [replying, setReplying] = useState(false);
+  const admit = decision.disposition === "admit";
   const parts = admit === (c.disposition === "admit") ? c.closing : [];
   const said = parts.filter((p) => pick[p.key] && (pick[p.key] !== "own" || (own[p.key] ?? "").trim().length > 3));
-  const strong = said.filter((p) => pick[p.key] === "strong").length;
   const him = c.sex === "male" ? "him" : "her", he = c.sex === "male" ? "He" : "She";
-  const reply = said.length < parts.length ? null : strong * 2 >= parts.length ? c.closingReply.strong : c.closingReply.weak;
+  // Once every part has been said, the listener's reply is composed as its own screen.
+  const complete = parts.length > 0 && said.length === parts.length;
+  const sayKey = complete ? parts.map((p) => `${p.key}:${pick[p.key]}:${pick[p.key] === "own" ? (own[p.key] ?? "").trim() : ""}`).join("|") : "";
+  useEffect(() => {
+    if (!sayKey) { setReply(undefined); return; }
+    let live = true;
+    const t = window.setTimeout(() => {
+      setReplying(true);
+      void composeStage(c, { kind: "reply", caseId: c.id, e, closing: Object.fromEntries(parts.map((p) => [p.key, pick[p.key]])), ownWords: Object.fromEntries(parts.filter((p) => pick[p.key] === "own").map((p) => [p.key, (own[p.key] ?? "").trim()])) })
+        .then((out) => { if (live) setReply(out.program); }).finally(() => { if (live) setReplying(false); });
+    }, pick && Object.values(pick).includes("own") ? 900 : 150); // wait for typing to settle
+    return () => { live = false; window.clearTimeout(t); };
+  }, [sayKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const finish = async () => {
     setBusy(true);
@@ -43,8 +60,8 @@ export function Close() {
       <div className="page">
         <PatientStrip c={c} e={e} />
         <TourCard step={6} />
-        <div className="row"><h1 className="h1" style={{ fontSize: 34 }}>{admit ? "Hand over to the receiving team" : `Say goodbye to ${c.name}`}</h1><span className="pill dark">{admit ? `${he} is being admitted` : e.decision.disposition === "home" ? `${he} is going home` : `${he} is being referred`}</span></div>
-        {parts.length === 0 && <section className="panel"><span className="fgm" style={{ fontSize: 16 }}>You chose to {e.decision.disposition === "home" ? `send ${him} home` : e.decision.disposition === "refer" ? `refer ${him}` : `admit ${him}`}. There is no closing conversation written for that choice in this case, so nothing here is marked.</span></section>}
+        <div className="row"><h1 className="h1" style={{ fontSize: 34 }}>{admit ? "Hand over to the receiving team" : `Say goodbye to ${c.name}`}</h1><span className="pill dark">{admit ? `${he} is being admitted` : decision.disposition === "home" ? `${he} is going home` : `${he} is being referred`}</span></div>
+        {parts.length === 0 && <section className="panel"><span className="fgm" style={{ fontSize: 16 }}>You chose to {decision.disposition === "home" ? `send ${him} home` : decision.disposition === "refer" ? `refer ${him}` : `admit ${him}`}. There is no closing conversation written for that choice in this case, so nothing here is marked.</span></section>}
         <div className="cols stretch">
           {parts.map((p) => { const first = strongFirst(c.id + p.key); const opts = (first ? ["strong", "weak"] : ["weak", "strong"]) as ("strong" | "weak")[]; return (
             <section key={p.key} className="card col" style={{ flex: "1 1 420px", minWidth: 0, gap: 10 }}>
@@ -57,10 +74,10 @@ export function Close() {
           ); })}
         </div>
         <div className="row" style={{ padding: "18px 22px", borderRadius: 24, background: "var(--bg2)" }}>
-          {parts.length > 0 && <>
-            <svg aria-hidden="true" width="56" height="56" viewBox="0 0 64 64" style={{ flex: "none", borderRadius: 18 }}><rect width="64" height="64" fill="#5BD6B3" /><path d="M10 66c1-15 10-23 22-23s21 8 22 23z" fill="#FFFFFF" /><circle cx="32" cy="28" r="12" fill="#E0A77A" /><path d="M20 26c0-8 5-13 12-13s12 5 12 13c-3-5-7-7-12-7s-9 2-12 7z" fill="#3A2415" /></svg>
-            <div className="pop" key={reply ?? "wait"} style={{ flex: "1 1 360px", padding: "12px 16px", borderRadius: "4px 18px 18px 18px", background: "var(--card)", color: "var(--ink)", fontSize: 17, fontWeight: 500 }}><span className="mut" style={{ fontSize: 12, fontWeight: 700 }}>{admit ? "Receiving team" : c.name} · replies to what you said</span><br />{reply ? `“${reply}”` : `Listening. ${parts.length - said.length} part${parts.length - said.length === 1 ? "" : "s"} still to say.`}</div>
-          </>}
+          {parts.length > 0 && <div style={{ flex: "1 1 420px", minWidth: 0 }}>
+            {reply || replying ? <StageView program={reply} c={c} e={e} busy={replying} />
+              : <span className="fgm" style={{ fontSize: 16 }}>{admit ? "The receiving team is" : `${c.name} is`} listening. {parts.length - said.length} part{parts.length - said.length === 1 ? "" : "s"} still to say.</span>}
+          </div>}
           <button className="btn btn-primary big" style={{ marginLeft: "auto" }} disabled={busy || said.length < parts.length} onClick={finish}>{busy ? "Marking…" : "Finish · see how you did →"}</button>
         </div>
       </div>

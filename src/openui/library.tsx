@@ -505,12 +505,64 @@ const Timeline = defineComponent({
   },
 });
 
+// ---- closing, and looking back -------------------------------------------------
+
+const ReplyCard = defineComponent({
+  name: "ReplyCard",
+  description: "What the listener says back after a handover or a closing conversation. Use once.",
+  props: z.object({
+    speaker: z.string().describe('Who is replying, for example "Receiving team"'),
+    text: z.string().describe("Their reply, as they would say it aloud. If parts were thin, they ask for exactly what was missing."),
+    tone: z.enum(["ready", "needs"]).describe('"ready" when they have what they need, "needs" when they have to ask again'),
+  }),
+  component: ({ props }) => (
+    <section className="pop" style={{ display: "flex", flexWrap: "wrap", gap: 14, alignItems: "center" }}>
+      <svg aria-hidden="true" width="56" height="56" viewBox="0 0 64 64" style={{ flex: "none", borderRadius: 18 }}><rect width="64" height="64" fill={props.tone === "ready" ? "#5BD6B3" : "#FFC233"} /><path d="M10 66c1-15 10-23 22-23s21 8 22 23z" fill="#FFFFFF" /><circle cx="32" cy="28" r="12" fill="#E0A77A" /><path d="M20 26c0-8 5-13 12-13s12 5 12 13c-3-5-7-7-12-7s-9 2-12 7z" fill="#3A2415" /></svg>
+      <div style={{ flex: "1 1 320px", padding: "12px 16px", borderRadius: "4px 18px 18px 18px", background: "var(--card)", color: "var(--ink)", fontSize: 17, fontWeight: 500, boxShadow: "0 4px 0 var(--lip)" }}>
+        <span className="mut" style={{ fontSize: 12, fontWeight: 700 }}>{props.speaker} · replies to what you said</span><br />“{props.text}”
+      </div>
+      <span className={`pill ${props.tone === "ready" ? "ok" : "abn"}`}>{props.tone === "ready" ? "They have what they need" : "They had to ask again"}</span>
+    </section>
+  ),
+});
+
+const Choice = defineComponent({
+  name: "Choice",
+  description: "One option in a Quiz: a question the student could have asked this patient.",
+  props: z.object({ fact: z.string().describe("The id of the stored fact this option is about"), label: z.string().describe("The question, in plain words"), why: z.string().describe("One sentence: why it mattered in this case, or why it changed nothing") }),
+  component: () => null, // drawn by its Quiz, which knows which one has been picked
+});
+const Quiz = defineComponent({
+  name: "Quiz",
+  description: "A one-question review of something the student skipped: which of these questions mattered? Whether an option is right is worked out from the case, not from you.",
+  props: z.object({ question: z.string().describe("Sets the scene in one sentence without naming the diagnosis, then asks which question mattered"), choices: z.array(Choice.ref).describe("Three options: one that mattered and was skipped, two that did not matter") }),
+  component: ({ props }) => {
+    const { c, e } = useStage();
+    const [picked, setPicked] = useState<string | null>(null);
+    const options = (props.choices as any[]).map((x) => x?.props ?? x).filter((o) => o && typeof o.fact === "string");
+    const right = (id: string) => { const f = c.history.find((x) => x.id === id); return !!f && f.relevant && !e.asked.includes(id); };
+    return (
+      <section className="panel">
+        <span className="eyebrow">Weak-spot review · from your last attempt</span>
+        <h2 className="h2">{props.question}</h2>
+        <div className="row" style={{ alignItems: "stretch" }}>
+          {options.map((o) => { const ok = right(o.fact), mine = picked === o.fact, shown = picked !== null && (ok || mine); return (
+            <button key={o.fact} className="btn btn-dark" aria-pressed={mine} onClick={() => setPicked(o.fact)} style={{ flex: "1 1 260px", minHeight: 64, padding: "10px 16px", whiteSpace: "normal", textAlign: "left", flexDirection: "column", alignItems: "flex-start", gap: 2, background: shown ? (ok ? "#5BD6B3" : "#FF7A59") : undefined, color: shown ? "#1B1F4A" : undefined, boxShadow: shown ? `0 4px 0 ${ok ? "#2B9C7C" : "#A83C20"}` : undefined }}>
+              <span>{o.label}</span>{shown && <span style={{ fontWeight: 500, fontSize: 14 }}>{ok ? "Yes. " : "Not this one. "}{o.why}</span>}
+            </button>
+          ); })}
+        </div>
+      </section>
+    );
+  },
+});
+
 // ---- the library -------------------------------------------------------------
 
 export const Ask = defineAction({ name: "Ask", description: "Ask the patient, or the person with them, about one stored fact", params: z.object({ fact: z.string().describe("The fact id") }) });
 
 export const library = createLibrary({
   root: "Stage",
-  components: [Stage, Row, Heading, Tip, AnswerCard, AskNext, Question, FindingCard, TracingResult, ValueResult, PanelResult, ImageResult, ReportResult, ScoreCard, AreaBars, CriticalStep, Bill, MissedList, Explanation, Timeline],
+  components: [Stage, Row, Heading, Tip, AnswerCard, AskNext, Question, FindingCard, TracingResult, ValueResult, PanelResult, ImageResult, ReportResult, ScoreCard, AreaBars, CriticalStep, Bill, MissedList, Explanation, Timeline, ReplyCard, Quiz, Choice],
   actions: [Ask],
 });

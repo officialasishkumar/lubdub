@@ -22,7 +22,10 @@ You tap. A question is a card, an examination is a body you point at, a test is 
 | Order a single blood value | One number on a gauge against its normal range |
 | Order a blood gas | A table of values with the abnormal ones marked |
 | Order an X-ray or scan | A picture slot beside the written report |
+| Ask a specialist | A short opinion on the single most useful thing to do next |
+| Hand the patient over | The receiving team's reply, which asks for exactly what you left out |
 | Finish the case | A debrief: mark, four areas, the critical step, what you missed, what was really going on, and a timeline |
+| Open your profile | A review question built from something you skipped last time |
 
 You can also type or speak a question in your own words. The reply is still a screen, not a message.
 
@@ -30,7 +33,7 @@ You can also type or speak a question in your own words. The reply is still a sc
 
 ## How OpenUI does the work
 
-Every one of those answer screens is an [OpenUI Lang](https://openui.com/docs/openui-lang) program, rendered by `@openuidev/react-lang` from a component library written for this app (`src/openui/library.tsx`): twenty components such as `AnswerCard`, `AskNext`, `FindingCard`, `TracingResult`, `ValueResult`, `PanelResult`, `ImageResult`, `ScoreCard`, `CriticalStep` and `Explanation`, plus one custom action, `@Ask(factId)`, that a question card fires when it is tapped.
+Every one of those answer screens is an [OpenUI Lang](https://openui.com/docs/openui-lang) program, rendered by `@openuidev/react-lang` from a component library written for this app (`src/openui/library.tsx`): twenty-three components such as `AnswerCard`, `AskNext`, `FindingCard`, `TracingResult`, `ValueResult`, `PanelResult`, `ImageResult`, `ReplyCard`, `Quiz`, `ScoreCard`, `CriticalStep` and `Explanation`, plus one custom action, `@Ask(factId)`, that a question card fires when it is tapped.
 
 A model composes each screen: it picks the components, orders them, and writes the words.
 
@@ -104,7 +107,7 @@ The first time speech is used the server fetches the Kokoro model from Hugging F
 ## Test it
 
 ```bash
-npm test                                 # 38 unit tests: engine, marking, the shared shift clock, case checks, composer, screen validation, voices
+npm test                                 # 41 unit tests: engine, marking, the shared shift clock, case checks, composer, screen validation, voices
 npx playwright install chromium          # once
 npm run e2e                              # 5 browser tests: a full case, a late critical step, every case and level, an emergency shift, the live shift clock
 npx tsx scripts/live-check.ts            # with a model configured: asks it for one screen of each kind

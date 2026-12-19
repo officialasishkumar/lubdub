@@ -88,14 +88,7 @@ function Consult({ c, e, step }: { c: CaseFile; e: Encounter; step: string }) {
     await compose("examine", { kind: "examine", caseId: c.id, e: next, area, method });
   };
   const hint = async () => { if (busy) return; const next = E.useHint(live.current); update(next); await compose("hint", { kind: "hint", caseId: c.id, e: next }); };
-  const specialist = () => {
-    const next = E.consult(c, live.current);
-    update(next);
-    const done = E.criticalAt(c, next) !== undefined;
-    const need = Object.keys(c.tests).find((t) => c.tests[t].needed && !next.orders.some((o) => o.test === t));
-    k.hint = `root = Stage([tip])\ntip = Tip("The specialist says", ${JSON.stringify(done ? (need ? `Good so far. I would also want: ${testDef(need)!.name.toLowerCase()}.` : "You have done the important things. Make your decision.") : `Do not wait. I would want ${c.criticalStep.label.replace(/^./, (x) => x.toLowerCase())}.`)})`;
-    force((n) => n + 1);
-  };
+  const specialist = async () => { if (busy) return; const next = E.consult(c, live.current); update(next); await compose("hint", { kind: "consult", caseId: c.id, e: next }); };
   const tag = (ref: string, dx: string | undefined) => { const i = live.current.notes.findIndex((n) => n.ref === ref); if (i >= 0) update(E.tagNote(live.current, i, dx)); };
 
   // Results are laid out again whenever the set of ready results changes, and count as read once shown.
