@@ -4,7 +4,7 @@ import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { caseById } from "../src/cases";
 import type { StageRequest } from "../src/openui/compose";
-import { validateStage } from "../src/openui/validate";
+import { deflect, validateStage } from "../src/openui/validate";
 import { SYSTEM, judgePrompt, userPrompt } from "./prompts";
 import { speakWav, voiceReady, warmVoice } from "./voice";
 
@@ -74,7 +74,8 @@ app.post("/api/compose", async (c) => {
     try {
       const program = await chat(SYSTEM, attempt ? `${user}\n\nYour last program was rejected because it ${reason}. Write it again, correctly.` : user, AbortSignal.timeout(25_000));
       const v = validateStage(file, r, program);
-      if (v.ok) return c.json({ program, fact: v.fact ?? null, model: MODEL, ms: Date.now() - started, attempts: attempt + 1 });
+      // A typed question that matches nothing stored gets the app's own "I am not sure", not the model's wording.
+      if (v.ok) return c.json({ program: r.kind === "ask" && r.typed && !r.fact && !v.fact ? deflect(program, r.who ?? "patient") : program, fact: v.fact ?? null, model: MODEL, ms: Date.now() - started, attempts: attempt + 1 });
       reason = v.reason ?? "was not valid";
       console.warn(`[compose] ${r.kind} for ${file.id} rejected (attempt ${attempt + 1}): it ${reason}\n${program}`);
     } catch (err) {

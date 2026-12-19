@@ -94,3 +94,10 @@ export function validateStage(c: CaseFile, r: StageRequest, program: string): Ve
   if (`${tips[0].props.title} ${tips[0].props.text}`.toLowerCase().includes(dx)) return no("gives the diagnosis away");
   return { ok: true };
 }
+
+/** What is said back to a question that matches nothing stored. The app's own words, never the model's. */
+export const DEFLECT = { patient: "I am not sure about that, doctor.", companion: "I am not sure. You would have to ask them." };
+/** When a typed question matched no stored fact, put the app's own line in place of whatever the model had the speaker say, so that nothing can be made up. */
+export function deflect(program: string, who: "patient" | "companion"): string {
+  return program.replace(/AnswerCard\(\s*"none"\s*,\s*"(?:[^"\\]|\\.)*"/, `AnswerCard("none", ${JSON.stringify(DEFLECT[who])}`);
+}

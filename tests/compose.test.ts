@@ -43,7 +43,7 @@ describe("the built-in composer writes valid OpenUI Lang for every case", () => 
   });
 });
 
-import { validateStage } from "../src/openui/validate";
+import { DEFLECT, deflect, validateStage } from "../src/openui/validate";
 describe("a composed screen is checked before it is shown", () => {
   const c = CASES[0];
   const base = () => E.ask(c, E.start(c, "study", "instant", "t", 0), "spread");
@@ -64,6 +64,14 @@ describe("a composed screen is checked before it is shown", () => {
     const e = base();
     const v = validateStage(c, { kind: "ask", caseId: c.id, e, typed: "do you smoke" }, `root = Stage([a])\na = AnswerCard("smoke", "A packet a day.", "do you smoke")`);
     expect(v).toEqual({ ok: true, fact: "smoke" });
+  });
+  it("never lets a made-up answer through when a typed question matched nothing", () => {
+    const made = `root = Stage([answer, next])\nanswer = AnswerCard("none", "I have not eaten today, the pain started before I could.", "what did you have for breakfast?")\nnext = AskNext("Ask next", "x", [q1])\nq1 = Question("Do you smoke?", @Ask("smoke"))`;
+    const safe = deflect(made, "patient");
+    expect(safe).toContain(`AnswerCard("none", "${DEFLECT.patient}", "what did you have for breakfast?")`);
+    expect(safe).not.toContain("eaten");
+    expect(safe).toContain(`@Ask("smoke")`);
+    expect(deflect(`root = Stage([a])\na = AnswerCard("smoke", "A packet a day.")`, "patient")).toContain("A packet a day."); // a real answer is left alone
   });
   it("rejects a screen that breaks the rules", () => {
     const e = base();

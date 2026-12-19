@@ -43,7 +43,7 @@ function askStage(c: CaseFile, r: StageRequest): string {
   const lines: string[] = [];
   const parts: string[] = [];
   if (f) { parts.push("answer"); lines.push(`answer = AnswerCard(${q(f.id)}, ${q(f.answer)}${r.typed ? `, ${q(r.typed)}` : ""})`); }
-  else if (r.typed) { parts.push("answer"); lines.push(`answer = AnswerCard("none", ${q(who === "companion" ? "I am not sure. You would have to ask them." : "I am not sure what you mean. Can you ask me another way?")}, ${q(r.typed)})`); }
+  else if (r.typed) { parts.push("answer"); lines.push(`answer = AnswerCard("none", ${q(who === "companion" ? "I am not sure. You would have to ask them." : "I am not sure about that, doctor.")}, ${q(r.typed)})`); }
   if (r.e.level === "study") {
     const s = suggest(c, r.e, who, r.fact);
     if (s.length) {
