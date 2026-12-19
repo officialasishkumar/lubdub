@@ -1,0 +1,118 @@
+# LubDub
+
+**You play the doctor.** Meet a patient, find out what is wrong, decide what to do, and get marked on how you did.
+
+LubDub is a practice clinic for medical and nursing students, and for anyone curious enough to try. Six invented patients wait in a clinic you can walk around. Each consultation runs against a case clock: every question, examination and test costs a minute, and a sick patient gets worse if the one step that matters is left too late.
+
+Built for [Burn The Chat](https://www.burnthechat.com/), the OpenUI buildathon (Application track).
+
+![Asking a patient questions](docs/ask.png)
+
+## There is no chat window
+
+You tap. A question is a card, an examination is a body you point at, a test is a row you add to an order. Every answer comes back as the screen that fits it:
+
+| You do this | You get this |
+|---|---|
+| Ask a question | The patient's answer in their own voice, and fresh questions worth asking next |
+| Examine | The finding, with heart or breath sounds to play where listening applies |
+| Order a heart tracing | The trace, rate, rhythm and reading |
+| Order a single blood value | One number on a gauge against its normal range |
+| Order a blood gas | A table of values with the abnormal ones marked |
+| Order an X-ray or scan | A picture slot beside the written report |
+| Finish the case | A debrief: mark, four areas, the critical step, what you missed, what was really going on, and a timeline |
+
+You can also type or speak a question in your own words. The reply is still a screen, not a message.
+
+![Three results, three different layouts](docs/results.png)
+
+## How OpenUI does the work
+
+Every one of those answer screens is an [OpenUI Lang](https://openui.com/docs/openui-lang) program, rendered by `@openuidev/react-lang` from a component library written for this app (`src/openui/library.tsx`): twenty components such as `AnswerCard`, `AskNext`, `FindingCard`, `TracingResult`, `ValueResult`, `PanelResult`, `ImageResult`, `ScoreCard`, `CriticalStep` and `Explanation`, plus one custom action, `@Ask(factId)`, that a question card fires when it is tapped.
+
+A model composes each screen: it picks the components, orders them, and writes the words.
+
+```
+root = Stage([head, ecg, row])
+head = Heading("Results", "The tracing matters most")
+ecg = TracingResult("ecg", "Changes showing a heart attack affecting the lower wall of the heart.", [{word: "lower wall", meaning: "the underside of the heart"}])
+row = Row([trop, xray])
+trop = ValueResult("troponin", "Well above its normal range.")
+xray = ImageResult("cxr", "Lungs clear, heart size normal.", [], "chest")
+```
+
+Three rules keep that safe for a teaching tool:
+
+1. **Facts come from the case, not the model.** Components take ids (`"ecg"`, `"spread"`) and look the numbers, findings and marks up themselves. A composed screen cannot show a value the case does not contain.
+2. **Every screen is checked before it is shown** (`src/openui/validate.ts`): it must parse, use only the components that belong on that kind of screen, answer the question that was asked, show every ready result exactly once, suggest only questions that are still open, and never name the diagnosis early.
+3. **There is always a fallback.** A built-in composer (`src/openui/compose.ts`) writes the same OpenUI Lang from the case alone. If no model is configured, or the model's screen is rejected, the built-in one is drawn instead. The whole app, and its whole test suite, runs with no model at all.
+
+**Behind the scenes**, a screen inside the app, shows the OpenUI code of every screen in your latest case, who wrote it (the model or the built-in composer), and how long it took.
+
+## Marking is arithmetic
+
+Gathering 30, Decisions 40, Efficiency 15, Communication 15. The mark is calculated from the case's answer key by fixed rules (`src/engine/scoring.ts`), so the same actions always earn the same mark. A missing essential treatment, a harmful one, or sending home someone who needed to stay caps the mark at 50. Hints cost 5 points each. A model never sets a mark; when one is configured it only judges closing words a student typed themselves, and when it is not, those parts are left out rather than guessed.
+
+![The debrief](docs/debrief.png)
+
+## What is in it
+
+- **Six core cases**: chest pain, breathlessness, abdominal pain, fever and cough, vomiting and thirst, sudden weakness on one side. Each has 15 to 18 history facts, examination findings, test results, look-alike diagnoses, treatments that are essential, acceptable or harmful, a critical step with a time limit, an expert's run, and a handover.
+- **A clinic to walk around**, and the same patients in a case list with filters and your best score.
+- **The consultation**: ask (tap, type or speak), examine by area and method, order from a catalogue of 22 tests with costs and waiting times, read results, keep notes, rank what you suspect and tag findings to it, then commit to a diagnosis, supporting findings, treatment and disposition. Urgent treatments can be given early, on the clock.
+- **Three levels**: Study (suggested questions, hints, explanations of hard words), Exam and Hard (neither).
+- **Closing**: a four-part handover with a reply from the receiving team.
+- **After the case**: debrief, an expert replay that shows which steps you did and when, a skill profile with a streak, a weak-spot question, a case of the day, printing and a line to share.
+- **Day and night themes**, a first-run tour, sounds and speech you can switch off.
+- **Case checks** (`src/engine/checks.ts`): 22 consistency rules every case must pass.
+
+## Honest limits
+
+- **Every patient is invented, and the cases have not been reviewed by a doctor.** They are textbook presentations written for practice. LubDub makes no clinical claims and gives no doses.
+- Heart, breath and bowel sounds are **synthesised in the browser**, not recordings. Heart tracings are **drawn from the case**, not real recordings. Scan pictures are **drawings**; the finding is in the report.
+- Test prices are invented practice prices.
+- Spoken questions need a browser with speech recognition (Chrome).
+- Not built: a multi-patient emergency shift, a case builder and class codes for teachers, generated cases beyond the six, Hindi, and guideline citations.
+
+## Run it
+
+Node 22 or newer.
+
+```bash
+npm install
+npm run dev        # app on http://localhost:5173, server on :8787
+```
+
+With nothing else, the built-in composer writes every screen. To have a model compose them, copy `.env.example` to `.env` and fill in a key for any OpenAI-compatible endpoint (the OpenUI gateway by default; Gemini's compatible endpoint also works). The key stays on the server.
+
+```bash
+npm run build && npm start    # one server for the app and the API, on :8787
+```
+
+## Test it
+
+```bash
+npm test                                 # 27 unit tests: engine, marking, case checks, composer, screen validation
+npx playwright install chromium          # once
+npm run e2e                              # 3 browser tests: a full case, a late critical step, every case and level
+npx tsx scripts/live-check.ts            # with a model configured: asks it for one screen of each kind
+```
+
+The browser tests run the built app with no model, so they prove every screen works on its own.
+
+## Layout
+
+```
+src/engine/     cases' shape, catalogue, the encounter (pure functions), marking, case checks
+src/cases/      the six cases
+src/openui/     the component library, the built-in composer, validation, the client
+src/screens/    start, clinic, case list, brief, consultation, closing, debrief, replay, profile, behind the scenes, settings
+src/ui/         shared pieces, sounds, speech, the tracing drawing
+src/art/        illustrations
+server/         the model endpoint and its prompts
+tests/  e2e/    unit and browser tests
+```
+
+## Licence
+
+MIT.

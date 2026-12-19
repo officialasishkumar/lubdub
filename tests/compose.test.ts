@@ -1,0 +1,83 @@
+import { describe, expect, it } from "vitest";
+import { createParser } from "@openuidev/react-lang";
+import { CASES } from "../src/cases";
+import * as E from "../src/engine/encounter";
+import { score } from "../src/engine/scoring";
+import { AREAS, METHODS } from "../src/engine/catalogue";
+import { composeLocal, suggest } from "../src/openui/compose";
+import { library } from "../src/openui/library";
+
+const parser = createParser(library.toJSONSchema(), library.root);
+function clean(program: string) {
+  const r = parser.parse(program);
+  expect(r.meta.errors, program).toEqual([]);
+  expect(r.meta.unresolved, program).toEqual([]);
+  expect(r.root, program).toBeTruthy();
+  return r;
+}
+
+describe("the built-in composer writes valid OpenUI Lang for every case", () => {
+  for (const c of CASES) {
+    it(c.id, () => {
+      let e = E.start(c, "study", "instant", "t", 0);
+      clean(composeLocal(c, { kind: "ask", caseId: c.id, e }));
+      for (const f of c.history) { e = E.ask(c, e, f.id); clean(composeLocal(c, { kind: "ask", caseId: c.id, e, fact: f.id, who: f.from ?? "patient" })); }
+      clean(composeLocal(c, { kind: "ask", caseId: c.id, e, typed: 'What is your "favourite" colour?' }));
+      for (const a of AREAS) for (const m of METHODS) { e = E.examine(c, e, a.id, m.id); clean(composeLocal(c, { kind: "examine", caseId: c.id, e, area: a.id, method: m.id })); }
+      e = E.order(c, e, [...Object.keys(c.tests), "lft"]);
+      clean(composeLocal(c, { kind: "results", caseId: c.id, e }));
+      clean(composeLocal(c, { kind: "hint", caseId: c.id, e }));
+      e = E.decide(c, e, { dx: c.dx, findings: [], treatments: [], disposition: "admit" });
+      e = E.close(c, e, {}, {});
+      clean(composeLocal(c, { kind: "debrief", caseId: c.id, e, debrief: score(c, e) }));
+    });
+  }
+  it("suggests only questions that have not been asked, and none at exam level", () => {
+    const c = CASES[0];
+    let e = E.start(c, "study", "clock", "t", 0);
+    e = E.ask(c, e, "spread");
+    expect(suggest(c, e, "patient").map((f) => f.id)).not.toContain("spread");
+    expect(suggest(c, e, "patient")).toHaveLength(4);
+    const exam = E.start(c, "exam", "clock", "t", 0);
+    expect(composeLocal(c, { kind: "ask", caseId: c.id, e: exam })).not.toContain("AskNext");
+  });
+});
+
+import { validateStage } from "../src/openui/validate";
+describe("a composed screen is checked before it is shown", () => {
+  const c = CASES[0];
+  const base = () => E.ask(c, E.start(c, "study", "instant", "t", 0), "spread");
+  it("accepts what the built-in composer writes, for every kind and every case", () => {
+    for (const k of CASES) {
+      let e = E.start(k, "study", "instant", "t", 0);
+      expect(validateStage(k, { kind: "ask", caseId: k.id, e }, composeLocal(k, { kind: "ask", caseId: k.id, e }))).toEqual({ ok: true, fact: undefined });
+      const f = k.history[0];
+      e = E.ask(k, e, f.id);
+      const r = { kind: "ask" as const, caseId: k.id, e, fact: f.id };
+      expect(validateStage(k, r, composeLocal(k, r)).ok).toBe(true);
+      e = E.order(k, e, Object.keys(k.tests));
+      expect(validateStage(k, { kind: "results", caseId: k.id, e }, composeLocal(k, { kind: "results", caseId: k.id, e })).ok).toBe(true);
+      expect(validateStage(k, { kind: "hint", caseId: k.id, e }, composeLocal(k, { kind: "hint", caseId: k.id, e })).ok).toBe(true);
+    }
+  });
+  it("names the stored fact a typed question was matched to", () => {
+    const e = base();
+    const v = validateStage(c, { kind: "ask", caseId: c.id, e, typed: "do you smoke" }, `root = Stage([a])\na = AnswerCard("smoke", "A packet a day.", "do you smoke")`);
+    expect(v).toEqual({ ok: true, fact: "smoke" });
+  });
+  it("rejects a screen that breaks the rules", () => {
+    const e = base();
+    const bad = (program: string, r: any = { kind: "ask", caseId: c.id, e, fact: "spread" }) => validateStage(c, r, program);
+    expect(bad(`root = Stage([a])\na = AnswerCard("smoke", "Yes.")`).reason).toMatch(/does not answer/);
+    expect(bad(`root = Stage([a, n])\na = AnswerCard("spread", "Down my arm.")\nn = AskNext("Ask next", "x", [q1])\nq1 = Question("Where does it go?", @Ask("spread"))`).reason).toMatch(/not open/);
+    expect(bad(`root = Stage([a, n])\na = AnswerCard("spread", "Down my arm.")\nn = AskNext("Ask next", "x", [q1])\nq1 = Question("Made up?", @Ask("invented"))`).reason).toMatch(/not open/);
+    expect(bad(`root = Stage([a, t])\na = AnswerCard("spread", "Down my arm.")\nt = Tip("Think", "This looks like a heart attack.")`).reason).toMatch(/diagnosis/);
+    expect(bad(`root = Stage([a])\na = AnswerCard("spread", "Down my arm.")\nb = ScoreCard()`).ok).toBe(true); // an unused line is dropped by the language itself
+    expect(bad(`root = Stage([a, s])\na = AnswerCard("spread", "Down my arm.")\ns = ScoreCard()`).reason).toMatch(/does not belong/);
+    expect(bad(`root = Stage([r])\nr = ValueResult("troponin", "High.")`, { kind: "results", caseId: c.id, e }).reason).toMatch(/not one of the ready test ids/);
+    const ordered = E.order(c, e, ["ecg", "troponin"]);
+    expect(bad(`root = Stage([r])\nr = TracingResult("ecg", "A heart attack.")`, { kind: "results", caseId: c.id, e: ordered }).reason).toMatch(/leaves out/);
+    expect(bad(`root = Stage([t])\nt = Tip("A nudge", "Could this be a Heart Attack?")`, { kind: "hint", caseId: c.id, e }).reason).toMatch(/diagnosis/);
+    expect(bad(`this is not a program`).ok).toBe(false);
+  });
+});
