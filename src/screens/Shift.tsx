@@ -21,22 +21,73 @@ function seePatient(caseId: string): void {
 }
 const pass = (min: number) => setState((s) => (s.shift ? { shift: S.advance(s.shift, s.shift.clock + min) } : {}));
 
-export function ShiftScreen() {
-  const shift = useStore((s) => s.shift);
-  if (!shift) return (
+const RULES: [string, string, string, string][] = [
+  ["M12 6v6l4 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "One clock for everyone", "Every minute you spend with one patient passes for all of them.", "#FFC233"],
+  ["M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 15h8", "Tests keep cooking", "Order a test, walk away, and the result is waiting when you come back.", "#5BD6B3"],
+  ["M12 3l10 18H2zM12 10v5M12 18v.500", "Waiting costs marks", "Leave someone too long and they get worse. You lose 5 marks for each.", "#FF9B80"],
+];
+
+/** Before a shift: what it is, who is coming and when, and how it is marked. */
+function Intro() {
+  const level = useStore((s) => s.settings.level);
+  const open = useStore((s) => (s.current && !s.current.done ? caseById(s.current.caseId)?.name : undefined));
+  const last = S.ARRIVALS[S.ARRIVALS.length - 1][1];
+  return (
     <>
       <TopBar crumb="Emergency shift" />
       <div className="page">
-        <section className="card col" style={{ maxWidth: 760, gap: 14 }}>
-          <div style={{ display: "flex", gap: 14, alignItems: "center" }}><Mascot /><h1 className="h1">Emergency shift</h1></div>
-          <span style={{ fontSize: 18 }}>Six patients, one clock. They arrive over the first twenty minutes, and you choose who to see and in what order.</span>
-          <span className="mut">Every minute you spend with one patient passes for all of them. Tests keep cooking while you are elsewhere. Someone left waiting too long gets worse, and that costs marks.</span>
-          <button className="btn btn-primary big" style={{ alignSelf: "flex-start" }} onClick={begin}>Start the shift →</button>
-          <span className="mut" style={{ fontSize: 13 }}>Starting a shift ends any single case you have open. It uses the level and test timing from Settings.</span>
+        <div className="cols stretch">
+          <section className="card col pop" style={{ flex: "999 1 560px", minWidth: 0, padding: 34, gap: 16, justifyContent: "center" }}>
+            <span className="eyebrow">A whole emergency bay · {LEVEL[level]} level</span>
+            <div style={{ display: "flex", gap: 16, alignItems: "center" }}><Mascot size={64} /><h1 className="h1" style={{ fontSize: "clamp(44px, 6vw, 76px)" }}>Emergency shift</h1></div>
+            <p style={{ margin: 0, fontSize: 22, fontWeight: 500, maxWidth: 640 }}>Six patients, one clock. They arrive over the first {last} minutes, and you choose who to see and in what order.</p>
+            <div className="row" style={{ marginTop: 6 }}>
+              <button className="btn btn-primary big" style={{ minHeight: 72, fontSize: 28, padding: "0 40px" }} onClick={begin}>Start the shift →</button>
+              <a className="btn btn-soft" href="#/settings" style={{ minHeight: 52 }}>Change level or test timing</a>
+            </div>
+            {open && <span className="pill abn" style={{ alignSelf: "flex-start" }}>Starting a shift ends your open consultation with {open}.</span>}
+          </section>
+          <section className="panel" style={{ flex: "1 1 380px", minWidth: 0, gap: 14 }}>
+            <div className="row" style={{ justifyContent: "space-between" }}><h2 className="h2">Who is coming in</h2><span className="fgm" style={{ fontSize: 14 }}>by the shift clock</span></div>
+            <div style={{ position: "relative", height: 10, borderRadius: 999, background: "var(--bg3)", margin: "34px 22px 6px" }} aria-hidden="true">
+              {S.ARRIVALS.map(([id, at]) => { const c = caseById(id)!; return (
+                <div key={id} style={{ position: "absolute", left: `${(at / last) * 100}%`, top: -40, transform: "translateX(-50%)", display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
+                  <Portrait c={c} size={38} /><span style={{ width: 4, height: 14, borderRadius: 2, background: c.urgency === "Critical" ? "#FF7A59" : "#FFC233" }} />
+                </div>
+              ); })}
+            </div>
+            <div className="col" style={{ gap: 6 }}>
+              {S.ARRIVALS.map(([id, at]) => { const c = caseById(id)!; return (
+                <div key={id} className="row" style={{ gap: 10, padding: "6px 10px", borderRadius: 12, background: "var(--bg3)", color: "var(--fg3)" }}>
+                  <span className="mono" style={{ fontSize: 14, minWidth: 46 }}>{clockText(at)}</span><Portrait c={c} size={34} />
+                  <span style={{ fontWeight: 700, flex: 1 }}>{c.name}, {c.age}</span><span className={`pill ${c.urgency === "Critical" ? "abn" : "soft"}`}>{c.urgency}</span>
+                </div>
+              ); })}
+            </div>
+            <span className="fgm" style={{ fontSize: 13 }}>You are told how urgent each one looks at the door, and nothing else.</span>
+          </section>
+        </div>
+        <div className="cols stretch">
+          {RULES.map(([d, title, text, color]) => (
+            <section key={title} className="panel" style={{ flex: "1 1 300px", minWidth: 0, flexDirection: "row", alignItems: "center", gap: 16 }}>
+              <span style={{ flex: "none", width: 64, height: 64, borderRadius: 20, background: color, display: "inline-flex", alignItems: "center", justifyContent: "center", boxShadow: "0 4px 0 var(--lip)" }}><svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#1B1F4A" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg></span>
+              <div className="col" style={{ gap: 4 }}><h2 className="h2" style={{ fontSize: 22 }}>{title}</h2><span className="fgm">{text}</span></div>
+            </section>
+          ))}
+        </div>
+        <section className="panel" style={{ position: "relative", overflow: "hidden", minHeight: 150, gap: 6 }}>
+          <h2 className="h2">How a shift is marked</h2>
+          <span className="fgm" style={{ maxWidth: 760 }}>Each patient is marked exactly as in a single case. Your shift mark is the average of the six, less 5 for every patient who got worse in the waiting area before you reached them. See the sickest first.</span>
+          <Art html={ambulance.replace(/style="[^"]*"/, 'style="display:block;width:100%;height:100%"')} className="drive" style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 56 }} />
         </section>
       </div>
     </>
   );
+}
+
+export function ShiftScreen() {
+  const shift = useStore((s) => s.shift);
+  if (!shift) return <Intro />;
   const here = S.here(shift), next = S.nextArrival(shift), mark = S.shiftScore(shift), over = S.finished(shift);
   const alert = here.find((p) => S.worse(p)) ?? here.find((p) => !p.encounter && !p.attemptId && caseById(p.caseId)!.urgency === "Critical" && shift.clock - p.arriveAt >= 5);
   const ac = alert ? caseById(alert.caseId)! : undefined;
