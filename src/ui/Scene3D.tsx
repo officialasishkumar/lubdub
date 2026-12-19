@@ -8,6 +8,16 @@ import { onTalker, talkerNow } from "./speech";
 // talker's mouth and hands move. How the patient holds themselves follows the complaint.
 
 interface Props { c: CaseFile; breaths: number; worse: boolean; day: boolean; onFail: () => void }
+const HEART = "M12 21C5 15 2 11.500 2 8a5 5 0 0 1 10-1.500A5 5 0 0 1 22 8c0 3.500-3 7-10 13z", LUNGS = "M11 2h2v7h-2zM10.500 8c-4 1-7.500 5-7.500 10 0 2 1 3 3 3 3 0 4.500-1.500 4.500-4zM13.500 8c4 1 7.500 5 7.500 10 0 2-1 3-3 3-3 0-4.500-1.500-4.500-4z", STOMACH = "M9 2h3v6c1-1 2-1.500 3.500-1.500C18.500 6.500 21 9 21 13c0 5-4 8-9 8a7 7 0 0 1-7-7c0-4 4-5 4-7z", DROP = "M12 2c4 5 7 8.500 7 12a7 7 0 0 1-14 0c0-3.500 3-7 7-12z", BOLT = "M13 2 4 14h6l-1 8 9-12h-6z";
+/** Who comes with each patient, where they are, and the colour and sign of the room. */
+const CAST: Record<string, { body: string; skin: string; hair: string; bun?: boolean; seat?: boolean; size?: number; at: [number, number]; room: string; icon: string }> = {
+  ramesh: { body: "#FF7A59", skin: "#B97A4E", hair: "#1B1F4A", at: [1.75, -1.2], room: "#FF9B80", icon: HEART },
+  meera: { body: "#2B9C7C", skin: "#E0A77A", hair: "#3A2415", bun: true, seat: true, at: [1.0, -1.15], room: "#9AD7FF", icon: LUNGS },
+  arjun: { body: "#3D7BE0", skin: "#C98B5E", hair: "#1B1F4A", size: 1.05, at: [2.7, -1.35], room: "#FFD466", icon: STOMACH },
+  lakshmi: { body: "#9A82D6", skin: "#B97A4E", hair: "#1B1F4A", bun: true, at: [1.2, -1.2], room: "#9AD7FF", icon: LUNGS },
+  kabir: { body: "#5BD6B3", skin: "#C98B5E", hair: "#3A2415", at: [1.15, -1.15], room: "#D9C7FF", icon: DROP },
+  savitri: { body: "#FFC233", skin: "#C98B5E", hair: "#1B1F4A", bun: true, seat: true, at: [1.05, -1.1], room: "#8BE5C8", icon: BOLT },
+};
 const NIGHT = { wall: "#2E3474", floor: "#3B4290", sky: "#141838", orb: "#FFE9A8", frame: "#6C73B8", ambient: 2.0, key: 1.3 };
 const DAY = { wall: "#FBEFD2", floor: "#EBCF9C", sky: "#8FD0F5", orb: "#FFC233", frame: "#5E86A0", ambient: 2.6, key: 1.1 };
 
@@ -84,22 +94,31 @@ export default function Scene3D({ c, breaths, worse, day, onFail }: Props) {
       const mouth = add(new THREE.SphereGeometry(0.09, 14, 10), mat("#5A2E1A"), head, 0, -0.2, 0.445, false); mouth.scale.set(1.25, 0.2, 0.3);
       const arms = [-1, 1].map((sd) => { const sh = new THREE.Group(); sh.position.set(sd * 0.47, 1.0, 0.02); torso.add(sh); add(new THREE.CapsuleGeometry(0.13, 0.5, 6, 10), mat(body), sh, 0, -0.34, 0); add(new THREE.SphereGeometry(0.14, 12, 10), mat(skin), sh, 0, -0.72, 0); return sh; });
       scene.add(g);
-      return { g, torso, head, eyes, brows, mouth, arms, blinkAt: 1 + Math.random() * 3, look: 0 };
+      return { g, torso, head, eyes, brows, mouth, arms, blinkAt: 1 + Math.random() * 3, look: 0, eye: 1, gape: 0.2, away: 0 };
     };
     const old = c.age >= 60, woman = c.sex === "female";
+    // Each case has its own companion, its own room, its own props and its own small performance.
+    const kind = CAST[c.id] ? c.id : ({ Heart: "ramesh", Lungs: "meera", Abdomen: "arjun", Hormones: "kabir", "Nervous system": "savitri" } as Record<string, string>)[c.specialty] ?? "ramesh";
+    const cast = CAST[kind];
+    // the room: a poster and a rug in the room's own colour
+    { const cv = document.createElement("canvas"); cv.width = cv.height = 200; const g = cv.getContext("2d")!; g.fillStyle = "#FFF7E8"; g.fillRect(0, 0, 200, 200); g.fillStyle = cast.room; g.beginPath(); g.arc(100, 100, 74, 0, 7); g.fill(); g.fillStyle = "#1B1F4A"; g.translate(100 - 12 * 4.6, 100 - 12 * 4.6); g.scale(4.6, 4.6); g.fill(new Path2D(cast.icon)); const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; trash.push(tx); add(new THREE.PlaneGeometry(1.25, 1.25), mat("#FFFFFF", { map: tx }), scene, 0.3, 3.55, -2.54, false); box(1.4, 1.4, 0.05, P.frame, 0.3, 3.55, -2.58); }
+    const rug = add(new THREE.CircleGeometry(1.7, 40), mat(cast.room), scene, 0.7, 0.012, 1.25, false); rug.rotation.x = -Math.PI / 2; rug.scale.set(1.5, 0.5, 1);
     const pt = person(c.look.body, c.look.skin, c.look.hair, { bun: woman && old, cap: !woman && old });
     pt.g.position.set(-0.55, 0.95, 0.05); pt.g.rotation.y = 0.28;
-    const label = (c.companion?.label ?? "").toLowerCase();
-    const co = c.companion ? person(woman ? "#FF7A59" : "#FF7A59", "#B97A4E", "#1B1F4A", { legs: true, bun: /daughter|mother|wife|sister/.test(label) }) : undefined;
-    if (co) { co.g.position.set(2.05, 0.95, -1.25); co.g.rotation.y = -0.5; }
-    // how the patient holds themselves, from what they came in with
-    const pose = c.specialty;
-    const rest = (a: THREE.Group, x: number, z: number) => { a.rotation.set(x, 0, z); };
-    rest(pt.arms[0], 0, -0.12); rest(pt.arms[1], 0, 0.12);
-    if (co) { rest(co.arms[0], 0, -0.1); rest(co.arms[1], 0, 0.1); }
-    pt.brows[0].rotation.z = 0.32; pt.brows[1].rotation.z = -0.32; // worried
+    const co = c.companion ? person(cast.body, cast.skin, cast.hair, { legs: !cast.seat, bun: cast.bun }) : undefined;
+    if (co) {
+      co.g.position.set(cast.at[0], cast.seat ? 0.62 : 0.95, cast.at[1]); co.g.rotation.y = -0.5; co.g.scale.setScalar(cast.size ?? 1);
+      if (cast.seat) { box(0.95, 0.1, 0.9, "#B97A4E", cast.at[0], 0.6, cast.at[1]); box(0.95, 1.1, 0.1, "#B97A4E", cast.at[0] + 0.1, 1.15, cast.at[1] - 0.45); for (const [dx, dz] of [[-0.4, 0.38], [0.4, 0.38], [-0.4, -0.38], [0.4, -0.38]]) box(0.09, 0.6, 0.09, "#8A5A3C", cast.at[0] + dx, 0.3, cast.at[1] + dz); }
+    }
+    pt.brows[0].rotation.z = 0.32; pt.brows[1].rotation.z = -0.32;
     if (co) { co.brows[0].rotation.z = 0.2; co.brows[1].rotation.z = -0.2; }
-
+    // props
+    const hold = (parent: THREE.Object3D, o: THREE.Object3D) => { o.position.set(0, -0.84, 0.08); parent.add(o); return o; };
+    const sweat = kind === "ramesh" ? [0.42, -0.4].map((x) => add(new THREE.SphereGeometry(0.05, 8, 6), mat("#9AD7FF"), pt.head, x, 0.2, 0.3, false)) : [];
+    if (kind === "meera") { const inh = new THREE.Group(); add(new THREE.BoxGeometry(0.13, 0.26, 0.13), mat("#3D7BE0"), inh, 0, 0, 0, false); add(new THREE.BoxGeometry(0.13, 0.1, 0.24), mat("#9AD7FF"), inh, 0, -0.1, 0.1, false); hold(pt.arms[1], inh); }
+    if (kind === "kabir") { const bottle = new THREE.Group(); add(new THREE.CylinderGeometry(0.1, 0.1, 0.42, 12), new THREE.MeshLambertMaterial({ color: "#9AD7FF", transparent: true, opacity: 0.8 }), bottle, 0, 0.1, 0, false); add(new THREE.CylinderGeometry(0.05, 0.05, 0.1, 8), mat("#3D7BE0"), bottle, 0, 0.36, 0, false); hold(pt.arms[1], bottle); }
+    if (kind === "lakshmi") { const shawl = add(new THREE.SphereGeometry(0.62, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), mat("#D9C7FF"), pt.torso, 0, 0.78, -0.02); shawl.scale.set(1.05, 0.9, 0.95); if (co) { const cup = new THREE.Group(); add(new THREE.CylinderGeometry(0.1, 0.08, 0.2, 12), mat("#FFF7E8"), cup, 0, 0, 0, false); hold(co.arms[1], cup); } }
+    if (kind === "arjun") { const k2 = add(new THREE.SphereGeometry(0.5, 16, 12), mat("#5BD6B3"), scene, 0.25, 1.32, 0.25); k2.scale.set(1.1, 0.9, 1.2); }
     const fit = () => { const w = el.clientWidth || 460, h = el.clientHeight || 240; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w / h > 1.7 ? 30 : 30 + (1.7 - w / h) * 14; camera.updateProjectionMatrix(); };
     const ro = new ResizeObserver(fit); ro.observe(el); fit();
     let mx = 0;
@@ -118,43 +137,72 @@ export default function Scene3D({ c, breaths, worse, day, onFail }: Props) {
       if (!still) t += dt;
       const who = talkerNow(), { breaths: rr, worse: bad } = live.current, k = Math.min(1, dt * 6);
       const breath = Math.sin(t * ((rr / 60) * Math.PI * 2));
+      const env = (period: number, len: number, off = 0) => { const ph = (t + off) % period; return ph < len ? Math.sin((Math.PI * ph) / len) : 0; };
+      const ptTalk = who === "patient", coTalk = who === "companion";
+      // what everybody does: blink, talk, lift the eyebrows, and look at whoever is speaking
       for (const [i, p] of [pt, co].entries()) {
         if (!p) continue;
-        const isPt = i === 0, speaking = who === (isPt ? "patient" : "companion");
-        // breathing: the patient at their own rate, deeper when short of breath
-        const b = isPt ? breath * (pose === "Lungs" || bad ? 0.05 : 0.028) : Math.sin(t * 1.6) * 0.02;
-        p.torso.scale.set(1 + b * 0.5, 1 + b, 1 + b * 0.8);
-        if (isPt && (pose === "Lungs" || bad)) { p.arms[0].position.y = 1.0 + breath * 0.035; p.arms[1].position.y = 1.0 + breath * 0.035; }
-        // blinking
-        p.blinkAt -= dt; const shut = p.blinkAt < 0.12; if (p.blinkAt < 0) p.blinkAt = (isPt && pose === "Hormones" ? 1.6 : 2.4) + Math.random() * 3;
-        for (const e of p.eyes) e.scale.y = ease(e.scale.y, shut ? 0.1 : isPt && pose === "Hormones" ? 0.55 : 1, Math.min(1, dt * 30));
-        // talking: the mouth opens and closes unevenly, the head nods, the eyebrows lift
-        const open = speaking ? 0.35 + Math.abs(Math.sin(t * 17) * Math.sin(t * 5.3 + 1)) * 1.25 : isPt && pose === "Lungs" ? 0.5 : 0.2;
+        const isPt = i === 0, speaking = isPt ? ptTalk : coTalk;
+        p.blinkAt -= dt; const shut = p.blinkAt < 0.12; if (p.blinkAt < 0) p.blinkAt = 2.2 + Math.random() * 3.2;
+        for (const e of p.eyes) e.scale.y = ease(e.scale.y, shut ? 0.1 : p.eye, Math.min(1, dt * 30));
+        const open = speaking ? 0.35 + Math.abs(Math.sin(t * 17) * Math.sin(t * 5.3 + 1)) * 1.25 : p.gape;
         p.mouth.scale.y = ease(p.mouth.scale.y, open, Math.min(1, dt * 22)); p.mouth.scale.x = ease(p.mouth.scale.x, speaking ? 1.0 : 1.25, k);
-        const lift = speaking ? 0.03 : 0; p.brows[0].position.y = ease(p.brows[0].position.y, 0.2 + lift, k); p.brows[1].position.y = p.brows[0].position.y;
-        // look at whoever is talking; the listener turns their head
+        p.brows[0].position.y = ease(p.brows[0].position.y, speaking ? 0.23 : 0.2, k); p.brows[1].position.y = p.brows[0].position.y;
         const other = isPt ? co : pt;
-        const want = who && !speaking && other ? (isPt ? 0.55 : -0.5) : speaking && other ? (isPt ? 0.3 : -0.3) : 0;
-        p.look = ease(p.look, want, Math.min(1, dt * 4));
-        const droop = isPt ? (pose === "Hormones" ? 0.22 : 0) + (bad ? 0.14 : 0) + (pose === "Abdomen" ? 0.1 : 0) : 0;
-        p.head.rotation.set(droop + (speaking ? Math.sin(t * 7.5) * 0.07 : Math.sin(t * 0.9 + i) * 0.02), p.look + (speaking ? Math.sin(t * 3.1) * 0.08 : 0), isPt && pose === "Nervous system" ? 0.16 : speaking ? Math.sin(t * 2.3) * 0.04 : 0);
-        if (isPt && pose === "Nervous system") p.mouth.rotation.z = -0.3;
-        // hands
-        if (isPt) {
-          const g = speaking ? Math.sin(t * 6) * 0.12 : 0;
-          if (pose === "Heart") { p.arms[1].rotation.set(-0.95, 0, -1.15 + Math.sin(t * 2.2) * 0.03); p.arms[0].rotation.set(speaking ? -0.5 + g : 0, 0, -0.12); }
-          else if (pose === "Abdomen") { p.arms[0].rotation.set(-0.55, 0, 0.75); p.arms[1].rotation.set(-0.55, 0, -0.75); p.torso.rotation.x = 0.16 + Math.sin(t * 1.3) * 0.02; }
-          else if (pose === "Nervous system") { p.arms[0].rotation.set(0.05, 0, -0.04); p.arms[1].rotation.set(speaking ? -0.7 + g : -0.15, 0, 0.2); p.torso.rotation.z = -0.07; }
-          else if (pose === "Lungs") { p.arms[0].rotation.set(-0.35, 0, -0.5); p.arms[1].rotation.set(-0.35, 0, 0.5); p.torso.rotation.x = 0.12; }
-          else { p.arms[0].rotation.set(speaking ? -0.4 + g : -0.1, 0, -0.15); p.arms[1].rotation.set(-0.1, 0, 0.15); p.torso.rotation.x = 0.1; }
-          p.torso.rotation.y = ease(p.torso.rotation.y, who === "companion" ? 0.18 : 0, k);
-        } else {
-          // the companion talks with their hands, and fidgets when listening
-          p.arms[0].rotation.set(speaking ? -0.9 + Math.sin(t * 5.2) * 0.35 : Math.sin(t * 0.8) * 0.04, 0, speaking ? -0.5 : -0.1);
-          p.arms[1].rotation.set(speaking ? -0.7 + Math.sin(t * 4.4 + 1) * 0.3 : 0, 0, speaking ? 0.45 : 0.1);
-          p.torso.rotation.z = Math.sin(t * 0.7) * 0.025; p.g.position.y = 0.95 + (speaking ? Math.abs(Math.sin(t * 5)) * 0.03 : 0);
-          p.torso.rotation.x = ease(p.torso.rotation.x, who === "patient" ? 0.12 : 0.03, k);
-        }
+        p.look = ease(p.look, who && !speaking && other ? (isPt ? 0.55 : -0.5) : speaking && other ? (isPt ? 0.3 : -0.3) : p.away, Math.min(1, dt * 4));
+      }
+      // the patient's own performance
+      const A = pt.arms, T = pt.torso;
+      let headX = 0, headZ = 0, deep = 0.028, lean = 0.08, tilt = 0;
+      pt.eye = 1; pt.gape = 0.2;
+      const talkHand = ptTalk ? -0.55 + Math.sin(t * 6) * 0.14 : -0.1;
+      if (kind === "ramesh") {
+        const w = env(5, 1.3); // a wave of pain: eyes shut, head back, hand pressing harder
+        A[1].rotation.set(-0.95, 0, -1.15 - w * 0.12 + Math.sin(t * 2.2) * 0.03); A[0].rotation.set(talkHand - w * 0.5, 0, -0.12 + w * 0.5);
+        headX = -0.2 * w; lean = 0.06 + 0.12 * w; pt.eye = 1 - 0.85 * w; pt.gape = 0.2 + w * 0.6;
+        sweat.forEach((d, n) => { const f = (t * 0.45 + n * 0.5) % 1; d.position.y = 0.22 - f * 0.55; d.visible = f < 0.85; });
+      } else if (kind === "meera") {
+        const cough = env(6.5, 0.8), puff = env(9, 1.9, 3); // short of breath, a cough, and now and then the inhaler
+        deep = 0.065; lean = 0.32 + cough * 0.14 * Math.abs(Math.sin(t * 22)); pt.gape = 0.55;
+        A[0].rotation.set(-0.75, 0, -0.2); A[1].rotation.set(-0.75 - 1.35 * puff, 0, 0.2 - 0.95 * puff);
+        A[0].position.y = A[1].position.y = 1.0 + breath * 0.05; headX = -0.12 * puff + 0.08 * cough; pt.eye = 1 - 0.5 * cough;
+      } else if (kind === "arjun") {
+        const g = env(4.2, 1.1); // curled round the pain, rocking, a grimace as it peaks
+        lean = 0.36 + Math.sin(t * 1.4) * 0.05 + g * 0.08; tilt = -0.06;
+        A[0].rotation.set(-0.7, 0, 0.5); A[1].rotation.set(-0.72, 0, -1.0 - g * 0.1); headX = 0.14 + 0.12 * g; pt.eye = 1 - 0.8 * g; pt.gape = 0.2 + 0.4 * g;
+      } else if (kind === "lakshmi") {
+        const fit = env(5.5, 1.6); // shivering under a shawl, with fits of coughing into her hand
+        T.position.x = Math.sin(t * 41) * 0.012; lean = 0.15 + fit * 0.16 * Math.abs(Math.sin(t * 18)); deep = 0.05;
+        A[0].rotation.set(-0.6, 0, 0.7); A[1].rotation.set(-0.6 - 1.35 * fit, 0, -0.7 + 0.25 * fit); headX = 0.1 * fit; pt.eye = 1 - 0.7 * fit; pt.gape = 0.2 + 0.7 * fit;
+      } else if (kind === "kabir") {
+        const ph = (t % 6.5) / 6.5, nod = ph < 0.82 ? ph / 0.82 : 1 - (ph - 0.82) / 0.18, sip = env(11, 2.6, 5); // nodding off, jerking awake, and always reaching for water
+        deep = 0.075; lean = 0.18 + 0.1 * nod * (1 - sip); headX = (0.1 + 0.5 * nod) * (1 - sip) - 0.45 * sip; pt.eye = sip > 0.2 ? 0.6 : 1 - 0.8 * nod;
+        A[0].rotation.set(-0.15, 0, -0.1); A[1].rotation.set(-0.3 - 1.75 * sip, 0, 0.15 - 0.75 * sip); pt.gape = 0.45;
+      } else {
+        const lift = env(6.5, 2.8); // one arm will not move; she lifts it with the other hand and it falls back
+        tilt = -0.07; headZ = 0.16; pt.mouth.rotation.z = -0.3; lean = 0.08 + 0.06 * lift;
+        A[1].rotation.set(0.05 - 0.6 * lift, 0, 0.03 + Math.sin(t * 1.2) * 0.02); A[0].rotation.set(ptTalk && lift < 0.1 ? talkHand : -0.1 - 0.75 * lift, 0, -0.1 + 1.0 * lift); headX = 0.12 * lift; pt.eye = 0.85;
+      }
+      if (bad) { lean += 0.1; headX += 0.12; deep += 0.02; }
+      const b = breath * deep;
+      T.scale.set(1 + b * 0.5, 1 + b, 1 + b * 0.8);
+      T.rotation.set(lean, ease(T.rotation.y, coTalk ? 0.18 : 0, k), tilt);
+      pt.head.rotation.set(headX + (ptTalk ? Math.sin(t * 7.5) * 0.07 : Math.sin(t * 0.9) * 0.02), pt.look + (ptTalk ? Math.sin(t * 3.1) * 0.08 : 0), headZ + (ptTalk ? Math.sin(t * 2.3) * 0.04 : 0));
+      // whoever came with them has their own way of worrying
+      if (co) {
+        const C = co.arms; let cx = 0.04, cz = Math.sin(t * 0.7) * 0.02, hx = 0;
+        co.eye = 1; co.gape = 0.2; co.away = 0;
+        const cb = Math.sin(t * 1.6) * 0.02; co.torso.scale.set(1 + cb * 0.5, 1 + cb, 1 + cb * 0.8);
+        if (kind === "ramesh") { const w = env(5, 1.3); cx = 0.14 + 0.1 * w; C[0].rotation.set(-0.9 - 0.4 * w, 0, 0.55 + Math.sin(t * 3) * 0.08 + 0.4 * w); C[1].rotation.set(-0.9, 0, -0.55 - Math.sin(t * 3) * 0.08); } // wringing his hands, reaching out when the pain comes
+        else if (kind === "meera") { cx = 0.2; C[0].rotation.set(-1.25, 0, 0.9 + Math.sin(t * 2.2) * 0.14); C[0].position.y = 1.0 + Math.cos(t * 2.2) * 0.04; C[1].rotation.set(-0.5, 0, -0.3); } // rubbing her daughter's back
+        else if (kind === "arjun") { C[0].rotation.set(-0.9, 0, 0.95); C[1].rotation.set(-0.9, 0, -0.95); co.g.position.x = cast.at[0] + Math.sin(t * 0.6) * 0.07; co.away = -0.9 * env(7, 2.4, 1); } // arms crossed, shifting his weight, glancing at the door
+        else if (kind === "lakshmi") { const offer = env(8, 2.6, 2); cx = 0.1 + 0.1 * offer; C[0].rotation.set(-1.1, 0, 0.8); C[1].rotation.set(-0.9 - 0.5 * offer, 0, -0.3 + 0.5 * offer); } // a hand on her mother's shoulder, offering a warm drink
+        else if (kind === "kabir") { const ph = (t % 6.5) / 6.5, shake = ph > 0.6 && ph < 0.86 ? 1 : 0, watch = env(9, 2.2, 6) * (1 - shake); cx = 0.1 + 0.12 * shake; C[0].rotation.set(-1.15 * shake - 0.1, 0, 0.9 * shake + Math.sin(t * 16) * 0.09 * shake - 0.1 * (1 - shake)); C[1].rotation.set(-1.1 * watch, 0, 0.1 - 0.7 * watch); hx = 0.35 * watch; } // shaking him awake, checking the time
+        else { cx = 0.16; C[0].rotation.set(-1.05, 0, 0.75 + Math.sin(t * 1.5) * 0.1); C[1].rotation.set(-0.4, 0, -0.2); hx = 0.1; } // holding her mother's good hand and watching her face
+        if (coTalk) { C[1].rotation.set(-0.7 + Math.sin(t * 4.4 + 1) * 0.3, 0, 0.45); if (kind === "arjun") C[0].rotation.set(-0.9 + Math.sin(t * 5.2) * 0.35, 0, -0.5); }
+        co.torso.rotation.set(ease(co.torso.rotation.x, cx + (ptTalk ? 0.08 : 0), k), 0, cz);
+        co.g.position.y = (cast.seat ? 0.62 : 0.95) + (coTalk ? Math.abs(Math.sin(t * 5)) * 0.03 : 0);
+        co.head.rotation.set(hx + (coTalk ? Math.sin(t * 7.5) * 0.07 : Math.sin(t * 0.9 + 1) * 0.02), co.look + (coTalk ? Math.sin(t * 3.1) * 0.08 : 0), coTalk ? Math.sin(t * 2.3) * 0.04 : 0);
       }
       lamp.rotation.z = Math.sin(t * 0.9) * 0.05;
       stars.forEach((s, i) => { (s.material as THREE.MeshBasicMaterial).opacity = 0.45 + 0.55 * Math.abs(Math.sin(t * 1.3 + i * 1.7)); });
