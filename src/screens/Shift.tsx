@@ -1,7 +1,7 @@
 import { caseById } from "../cases";
 import { clockText, testDef } from "../engine/catalogue";
 import * as S from "../engine/shift";
-import { ambulance } from "../art/raw";
+import { ambulance, caseArt } from "../art/raw";
 import { getState, go, setState, useStore } from "../store";
 import { Art } from "../ui/Art";
 import { Mascot, Portrait, TopBar } from "../ui/chrome";
@@ -89,17 +89,37 @@ export function ShiftScreen() {
   const shift = useStore((s) => s.shift);
   if (!shift) return <Intro />;
   const here = S.here(shift), next = S.nextArrival(shift), mark = S.shiftScore(shift), over = S.finished(shift);
+  const coming = shift.patients.filter((p) => p.arriveAt > shift.clock).sort((a, b) => a.arriveAt - b.arriveAt);
   const alert = here.find((p) => S.worse(p)) ?? here.find((p) => !p.encounter && !p.attemptId && caseById(p.caseId)!.urgency === "Critical" && shift.clock - p.arriveAt >= 5);
   const ac = alert ? caseById(alert.caseId)! : undefined;
   const cooking = here.flatMap((p) => (p.attemptId || !p.encounter ? [] : p.encounter.orders.filter((o) => o.read === undefined).map((o) => ({ p, o })))).sort((a, b) => a.o.ready - b.o.ready);
+  const before = Math.max(0, ...shift.patients.filter((p) => p.arriveAt <= shift.clock).map((p) => p.arriveAt));
+  const onRoad = next ? Math.min(1, Math.max(0.04, (shift.clock - before) / Math.max(1, next.arriveAt - before))) : 1;
+  const seen = here.filter((p) => p.encounter || p.attemptId).length;
+  const tile = (label: string, value: string, tone = "var(--bg3)", ink = "var(--fg3)") => <div className="col" style={{ gap: 0, padding: "10px 16px", borderRadius: 16, background: tone, color: ink, minWidth: 96 }}><span style={{ fontSize: 12, fontWeight: 700, opacity: 0.8 }}>{label}</span><span className="baloo" style={{ fontWeight: 800, fontSize: 28, lineHeight: 1.1 }}>{value}</span></div>;
   return (
     <>
-      <TopBar crumb={`Emergency shift · ${LEVEL[shift.level]}`} clock={shift.clock} />
+      <TopBar crumb={`Emergency shift · ${LEVEL[shift.level]}`} />
       <div className="page">
+        {/* the state of the whole shift at a glance */}
+        <section className="panel" style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 14 }}>
+          <div className="col" style={{ gap: 0, padding: "10px 20px", borderRadius: 18, background: "var(--card)", color: "var(--ink)", boxShadow: "0 5px 0 var(--lip)" }}><span className="mono" style={{ fontSize: 11, letterSpacing: ".06em", color: "var(--mut)" }}>SHIFT CLOCK</span><span className="mono" data-testid="clock" style={{ fontSize: 40, lineHeight: 1 }}>{clockText(shift.clock)}</span></div>
+          {tile("In the bay", `${here.length} of ${shift.patients.length}`)}{tile("Seen", String(seen))}{tile("Marked", mark.seen ? `${mark.seen} · avg ${mark.average}` : "0")}
+          {mark.lateFor > 0 && tile("Got worse waiting", String(mark.lateFor), "#FF7A59", "#1B1F4A")}
+          <div className="col" style={{ flex: "1 1 260px", minWidth: 0, gap: 6 }}>
+            <div className="row" style={{ justifyContent: "space-between", gap: 8 }}><span style={{ fontWeight: 700 }}>{over ? "The shift is over" : next ? "Next ambulance" : "No more ambulances"}</span>{next && <span className="mono" style={{ fontSize: 14 }}>{next.arriveAt - shift.clock} min away</span>}</div>
+            <div aria-hidden="true" style={{ position: "relative", height: 34, borderRadius: 999, background: "var(--bg3)", overflow: "hidden" }}>
+              <div style={{ position: "absolute", inset: "15px 12px auto", borderTop: "3px dashed var(--line)" }} />
+              {next && <svg width="46" height="30" viewBox="0 0 46 30" style={{ position: "absolute", top: 2, left: `calc(${onRoad * 100}% - ${onRoad * 46}px)`, transition: "left .6s ease-out" }}><rect x="1" y="6" width="30" height="17" rx="4" fill="#FFFFFF" /><path d="M31 11h8l5 6v6H31z" fill="#FFFFFF" /><rect x="1" y="16" width="43" height="4" fill="#FF7A59" /><rect x="33" y="12" width="6" height="5" rx="1" fill="#9AD7FF" /><rect className="tw" x="12" y="2" width="8" height="5" rx="2" fill="#FF5A36" style={{ animationDuration: ".4s" }} /><path d="M13 9h4v3h3v4h-3v3h-4v-3h-3v-4h3z" fill="#FF5A36" transform="scale(.55) translate(14 8)" /><circle cx="10" cy="24" r="4.500" fill="#1B1F4A" /><circle cx="35" cy="24" r="4.500" fill="#1B1F4A" /></svg>}
+            </div>
+          </div>
+          <div className="row" style={{ gap: 8 }}>{!over && <button className="btn btn-dark" onClick={() => pass(5)}>Let 5 minutes pass</button>}<button className="btn btn-dark" onClick={() => setState({ shift: undefined, current: undefined })}>End the shift</button></div>
+        </section>
+
         {over && (
-          <section className="card pop col" style={{ gap: 10 }}>
-            <span className="eyebrow">The shift is over</span>
-            <div className="row" style={{ alignItems: "baseline" }}><span className="baloo" style={{ fontWeight: 800, fontSize: 72, lineHeight: 1 }}>{mark.total}</span><span className="mut">out of 100 · the average of your six marks ({mark.average}){mark.lateFor ? `, less ${5 * mark.lateFor} for ${mark.lateFor} patient${mark.lateFor > 1 ? "s" : ""} who got worse before you reached them` : ", with nobody left waiting too long"}</span></div>
+          <section className="card pop" style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "center", padding: 28 }}>
+            <span className="num" style={{ width: 120, height: 120, fontSize: 60 }}>{mark.total}</span>
+            <div className="col" style={{ flex: "1 1 320px", gap: 4 }}><span className="eyebrow">The shift is over</span><h1 className="h1">{mark.total >= 75 ? "A strong shift" : mark.total >= 50 ? "A fair shift" : "A hard shift"}</h1><span className="mut" style={{ fontSize: 16 }}>Out of 100: the average of your six marks ({mark.average}){mark.lateFor ? `, less ${5 * mark.lateFor} for ${mark.lateFor} patient${mark.lateFor > 1 ? "s" : ""} who got worse before you reached them` : ", with nobody left waiting too long"}.</span></div>
             <div className="row"><button className="btn btn-primary" onClick={begin}>Start a new shift →</button><a className="btn btn-soft" href="#/profile">See your profile</a></div>
           </section>
         )}
@@ -111,47 +131,55 @@ export function ShiftScreen() {
             <button className="btn btn-soft" style={{ marginLeft: "auto", background: "#1B1F4A", color: "#FFF7E8", boxShadow: "0 3px 0 #0F1230" }} onClick={() => seePatient(alert.caseId)}>See {ac.name} now</button>
           </div>
         )}
+
         <div className="cols">
-          <main className="main col" style={{ gap: 16, flexBasis: 640 }}>
+          <main className="main col" style={{ gap: 18, flexBasis: 640 }}>
             <div className="row"><h1 className="h1">Emergency bay</h1><span className="pill dark">{here.length} here · {next ? "more arriving" : "everyone is in"}</span><span className="fgm" style={{ marginLeft: "auto" }}>You choose who to see, and in what order.</span></div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(360px, 100%), 1fr))", gap: 16 }}>
-              {here.map((p) => { const c = caseById(p.caseId)!; const st = S.status(p, shift.clock); const bad = S.worse(p); return (
-                <article key={p.caseId} className="card col" style={{ padding: 18, gap: 10, outline: bad ? "4px solid #FF7A59" : undefined, opacity: p.attemptId ? 0.82 : 1 }}>
-                  <div style={{ display: "flex", gap: 12, alignItems: "center" }}><Portrait c={c} />
-                    <div className="col" style={{ gap: 0, minWidth: 0 }}><span className="baloo" style={{ fontWeight: 700, fontSize: 22, lineHeight: 1.1 }}>{c.name}, {c.age}</span><span className="mut">{c.complaint}</span></div>
-                    <span className={`pill ${c.urgency === "Critical" ? "abn" : "soft"}`} style={{ marginLeft: "auto" }}>{c.urgency}</span></div>
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, fontSize: 13 }}>
-                    <div className="col" style={{ gap: 0 }}><span className="mut">Arrived</span><span className="mono" style={{ fontSize: 15 }}>{clockText(p.arriveAt)}</span></div>
-                    <div className="col" style={{ gap: 0 }}><span className="mut">Waited</span><span className="mono" style={{ fontSize: 15 }}>{p.encounter ? "Seen" : `${shift.clock - p.arriveAt} min`}</span></div>
-                    <div className="col" style={{ gap: 0 }}><span className="mut">State</span><span style={{ fontWeight: 700, fontSize: 15 }}>{p.attemptId ? `Marked ${p.total}` : bad ? "Worsening" : "Stable"}</span></div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(330px, 100%), 1fr))", gap: "30px 22px", padding: "10px 4px" }}>
+              {here.map((p, i) => { const c = caseById(p.caseId)!, art = caseArt[c.id], st = S.status(p, shift.clock), bad = S.worse(p), waited = shift.clock - p.arriveAt, fill = Math.min(1, waited / 30), ringLen = 2 * Math.PI * 30; return (
+                <article key={p.caseId} className="pop" style={{ position: "relative", padding: "20px 18px 18px", borderRadius: 28, background: art.bg, color: "#1B1F4A", boxShadow: `0 8px 0 ${art.lip}${bad ? ", 0 0 0 5px #FF5A36" : ""}`, transform: `rotate(${i % 2 ? 0.8 : -0.8}deg)`, display: "flex", flexDirection: "column", gap: 12, opacity: p.attemptId ? 0.9 : 1 }}>
+                  {/* top right: the mark once done, or how long they have waited */}
+                  {p.attemptId ? <span style={{ position: "absolute", top: -14, right: 14, transform: "rotate(8deg)", display: "inline-flex", flexDirection: "column", alignItems: "center", justifyContent: "center", width: 76, height: 76, borderRadius: "50%", background: "#1B1F4A", color: "#FFC233", fontFamily: "var(--baloo)", fontWeight: 800, fontSize: 30, lineHeight: 0.9, boxShadow: "0 5px 0 #0F1230" }}>{p.total}<span style={{ fontFamily: "var(--dm)", fontSize: 10, color: "#FFF7E8" }}>marked</span></span>
+                    : !p.encounter ? <span title={`Waited ${waited} minutes`} style={{ position: "absolute", top: -14, right: 14, width: 76, height: 76, borderRadius: "50%", background: "#FFFFFF", boxShadow: `0 5px 0 ${art.lip}`, display: "grid", placeItems: "center" }}><svg aria-hidden="true" width="76" height="76" viewBox="0 0 76 76" style={{ position: "absolute", inset: 0 }}><circle cx="38" cy="38" r="30" fill="none" stroke="#F1E6CF" strokeWidth="7" /><circle cx="38" cy="38" r="30" fill="none" stroke={fill > 0.6 || bad ? "#FF5A36" : fill > 0.3 ? "#FFC233" : "#5BD6B3"} strokeWidth="7" strokeLinecap="round" strokeDasharray={`${ringLen * fill} ${ringLen}`} transform="rotate(-90 38 38)" /></svg><span className="col" style={{ gap: 0, alignItems: "center", position: "relative" }}><span className="baloo" style={{ fontWeight: 800, fontSize: 22, lineHeight: 1 }}>{waited}</span><span style={{ fontSize: 10, fontWeight: 700 }}>min wait</span></span></span>
+                    : null}
+                  <div style={{ display: "flex", gap: 12, alignItems: "flex-end" }}>
+                    <Art html={art.svg} className={p.attemptId ? undefined : "bob"} style={{ flex: "none", width: 104, height: 116, animationDelay: `${i * 0.2}s` }} />
+                    <div className="col" style={{ flex: 1, minWidth: 0, gap: 8, paddingBottom: 6 }}>
+                      <div style={{ alignSelf: "flex-start", padding: "8px 12px", borderRadius: "16px 16px 16px 4px", background: "#FFFFFF", fontWeight: 700, fontSize: 15, lineHeight: 1.2, boxShadow: `0 3px 0 ${art.lip}`, marginRight: p.encounter && !p.attemptId ? 0 : 64 }}>{c.complaint}</div>
+                      <h2 style={{ margin: 0, fontFamily: "var(--baloo)", fontWeight: 800, fontSize: 32, lineHeight: 0.95 }}>{c.name}<span style={{ fontSize: 20, fontWeight: 700 }}>, {c.age}</span></h2>
+                    </div>
                   </div>
-                  <div className="row" style={{ justifyContent: "space-between" }}>
-                    <span className={`pill ${st === "Results ready" ? "ok" : "soft"}`}>{st}</span>
-                    {p.attemptId ? <a className="btn btn-soft" href={`#/debrief/${p.attemptId}`}>Debrief</a>
-                      : <button className="btn btn-soft" style={!p.encounter && c.urgency === "Critical" ? { background: "#FFC233", boxShadow: "0 3px 0 #C98A00" } : undefined} onClick={() => seePatient(p.caseId)}>{p.encounter ? (st === "Decided" ? "Hand over" : "Resume") : c.urgency === "Critical" ? "See now" : "See"}</button>}
+                  <div className="row" style={{ gap: 6 }}>
+                    <span className="pill" style={{ padding: "4px 11px", background: c.urgency === "Critical" ? "#1B1F4A" : "rgba(255,255,255,.75)", color: c.urgency === "Critical" ? "#FFF7E8" : "#1B1F4A" }}>{c.urgency === "Critical" && <span className="tw" aria-hidden="true" style={{ width: 9, height: 9, borderRadius: "50%", background: "#FF5A36", animationDuration: ".45s" }} />}{c.urgency}</span>
+                    <span className="pill" style={{ padding: "4px 11px", background: st === "Results ready" ? "#D5F5EA" : "rgba(255,255,255,.75)", color: st === "Results ready" ? "#0F6B57" : "#1B1F4A" }}>{st}</span>
+                    <span className="pill" style={{ padding: "4px 11px", background: bad ? "#FF5A36" : "rgba(255,255,255,.75)", color: "#1B1F4A" }}>{p.attemptId ? `Marked ${p.total}` : bad ? "Worsening" : "Stable"}</span>
                   </div>
+                  <div className="row" style={{ gap: 14, fontSize: 13 }}><span>Arrived <b className="mono">{clockText(p.arriveAt)}</b></span><span>{p.encounter ? "Seen" : <>Waited <b className="mono">{waited} min</b></>}</span></div>
+                  {p.attemptId ? <a href={`#/debrief/${p.attemptId}`} style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 50, borderRadius: 16, background: "rgba(255,255,255,.8)", color: "#1B1F4A", fontFamily: "var(--baloo)", fontWeight: 800, fontSize: 20, textDecoration: "none", boxShadow: `0 4px 0 ${art.lip}` }}>Debrief</a>
+                    : <button onClick={() => seePatient(p.caseId)} style={{ minHeight: 52, border: 0, borderRadius: 16, background: !p.encounter && c.urgency === "Critical" ? "#FFC233" : "#1B1F4A", color: !p.encounter && c.urgency === "Critical" ? "#1B1F4A" : "#FFF7E8", fontFamily: "var(--baloo)", fontWeight: 800, fontSize: 22, boxShadow: `0 5px 0 ${!p.encounter && c.urgency === "Critical" ? "#C98A00" : "#0F1230"}` }}>{p.encounter ? (st === "Decided" ? "Hand over" : "Resume") : c.urgency === "Critical" ? "See now" : "See"}</button>}
                 </article>
               ); })}
+              {coming.map((p) => (
+                <article key={p.caseId} style={{ padding: 18, borderRadius: 28, border: "3px dashed var(--line)", color: "var(--fgm)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 200, textAlign: "center" }}>
+                  <svg aria-hidden="true" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="24" r="13" fill="var(--bg3)" /><path d="M8 62c1-16 11-24 24-24s23 8 24 24z" fill="var(--bg3)" /></svg>
+                  <span className="baloo" style={{ fontWeight: 700, fontSize: 20, color: "var(--fg)" }}>On the way</span>
+                  <span>Arrives at <b className="mono">{clockText(p.arriveAt)}</b>, in {p.arriveAt - shift.clock} min</span>
+                </article>
+              ))}
             </div>
           </main>
           <aside className="side col" style={{ gap: 22, flexBasis: 320 }}>
             <section className="panel">
               <h2 className="h2">Results coming back</h2>
-              {cooking.length === 0 && <span className="fgm">Nothing on order.</span>}
-              {cooking.map(({ p, o }) => { const c = caseById(p.caseId)!; const ready = o.ready <= shift.clock; return (
-                <button key={p.caseId + o.test} className="btn btn-dark" style={{ justifyContent: "space-between", minHeight: 56, boxShadow: ready ? undefined : "none" }} onClick={() => seePatient(p.caseId)}><span style={{ textAlign: "left" }}>{testDef(o.test)!.name} · {c.name}</span>{ready ? <span className="pill ok">Ready</span> : <span className="mono">{o.ready - shift.clock} min</span>}</button>
+              {cooking.length === 0 && <span className="fgm">Nothing on order yet. Tests you order for one patient keep cooking while you see another.</span>}
+              {cooking.map(({ p, o }) => { const c = caseById(p.caseId)!; const ready = o.ready <= shift.clock, done = ready ? 1 : (shift.clock - o.at) / Math.max(1, o.ready - o.at); return (
+                <button key={p.caseId + o.test} onClick={() => seePatient(p.caseId)} style={{ display: "flex", flexDirection: "column", gap: 8, padding: "12px 14px", border: 0, borderRadius: 16, textAlign: "left", background: ready ? "#5BD6B3" : "var(--bg3)", color: ready ? "#1B1F4A" : "var(--fg3)", boxShadow: `0 4px 0 ${ready ? "#2B9C7C" : "var(--bg3lip)"}` }}>
+                  <span style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", fontWeight: 700 }}><span>{testDef(o.test)!.name} · {c.name}</span>{ready ? <span className="pill ok">Ready</span> : <span className="mono" style={{ whiteSpace: "nowrap" }}>{o.ready - shift.clock} min</span>}</span>
+                  <span aria-hidden="true" style={{ height: 8, borderRadius: 999, background: ready ? "rgba(27,31,74,.2)" : "var(--bg2)" }}><span style={{ display: "block", height: "100%", width: `${Math.round(done * 100)}%`, borderRadius: 999, background: ready ? "#1B1F4A" : "#FFC233", transition: "width .5s" }} /></span>
+                </button>
               ); })}
-              <span className="fgm" style={{ fontSize: 14 }}>One clock runs for everyone. Tests keep cooking while you are with another patient.</span>
             </section>
-            {!over && (
-              <section className="panel" style={{ position: "relative", overflow: "hidden", minHeight: 170, gap: 6 }}>
-                <h2 className="h2">{next ? "Next ambulance" : "No more ambulances"}</h2>
-                <span className="fgm">{next ? `Another patient arrives in ${next.arriveAt - shift.clock} minute${next.arriveAt - shift.clock === 1 ? "" : "s"}.` : "Everyone for this shift is here."}</span>
-                <button className="btn btn-dark" style={{ alignSelf: "flex-start", position: "relative", zIndex: 1 }} onClick={() => pass(5)}>Let 5 minutes pass</button>
-                {next && <Art html={ambulance.replace(/style="[^"]*"/, 'style="display:block;width:100%;height:100%"')} className="drive" style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 56 }} />}
-              </section>
-            )}
-            <section className="panel" style={{ gap: 6 }}><h2 className="h2">Shift so far</h2><span className="fgm">{mark.seen} of {shift.patients.length} patients marked{mark.seen ? ` · average ${mark.average}` : ""}{mark.lateFor ? ` · ${mark.lateFor} got worse while waiting` : ""}</span><button className="btn btn-dark" style={{ alignSelf: "flex-start" }} onClick={() => setState({ shift: undefined, current: undefined })}>End the shift</button></section>
+            <section className="panel" style={{ gap: 6 }}><h2 className="h2">Shift so far</h2><span className="fgm">{mark.seen} of {shift.patients.length} patients marked{mark.seen ? ` · average ${mark.average}` : ""}{mark.lateFor ? ` · ${mark.lateFor} got worse while waiting` : ""}</span><span className="fgm" style={{ fontSize: 13 }}>See the sickest first. Each patient who gets worse before you reach them costs 5 marks.</span></section>
           </aside>
         </div>
       </div>
