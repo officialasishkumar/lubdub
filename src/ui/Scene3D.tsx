@@ -1,7 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import * as THREE from "three";
 import type { CaseFile } from "../engine/types";
-import { onTalker, talkerNow } from "./speech";
+import { onTalker, talkLevel, talkerNow } from "./speech";
 
 // The bedside as a small 3D stage: the patient sitting up in bed and whoever came with them.
 // They breathe at the patient's own breathing rate, blink, look at whoever is talking, and the
@@ -145,7 +145,8 @@ export default function Scene3D({ c, breaths, worse, day, onFail }: Props) {
         const isPt = i === 0, speaking = isPt ? ptTalk : coTalk;
         p.blinkAt -= dt; const shut = p.blinkAt < 0.12; if (p.blinkAt < 0) p.blinkAt = 2.2 + Math.random() * 3.2;
         for (const e of p.eyes) e.scale.y = ease(e.scale.y, shut ? 0.1 : p.eye, Math.min(1, dt * 30));
-        const open = speaking ? 0.35 + Math.abs(Math.sin(t * 17) * Math.sin(t * 5.3 + 1)) * 1.25 : p.gape;
+        const loud = talkLevel(); // with a real voice the mouth follows the sound itself
+        const open = speaking ? (loud >= 0 ? 0.22 + loud * 1.5 : 0.35 + Math.abs(Math.sin(t * 17) * Math.sin(t * 5.3 + 1)) * 1.25) : p.gape;
         p.mouth.scale.y = ease(p.mouth.scale.y, open, Math.min(1, dt * 22)); p.mouth.scale.x = ease(p.mouth.scale.x, speaking ? 1.0 : 1.25, k);
         p.brows[0].position.y = ease(p.brows[0].position.y, speaking ? 0.23 : 0.2, k); p.brows[1].position.y = p.brows[0].position.y;
         const other = isPt ? co : pt;

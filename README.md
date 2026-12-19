@@ -63,6 +63,7 @@ Gathering 30, Decisions 40, Efficiency 15, Communication 15. The mark is calcula
 - **A full-screen 3D world you play in.** In the town you drive an ambulance to house calls; inside the clinic you walk the corridor to a bedside. The camera follows you. Drive with the arrow keys or W A S D, or click the ground and the route is found for you round houses and walls. Stop in a lit circle and press Enter to knock, walk in, start a shift or open the case list. Drag to look around, scroll to zoom, and pop the eight floating icons on the way. It opens with a click-to-start reveal, and has sound: an engine that rises with speed, footsteps indoors, a pop for each icon, a chime at each circle and quiet music, all made in the browser.
 - **A town with things in it**: houses with gable roofs, gardens and fences, a hospital with an emergency bay and a car park, a lake with a jetty, a rowing boat, reeds and ducks, a pine wood, benches, street lamps and zebra crossings. Sound stops when the tab is not in view.
 - **Patients who move**: the bedside is a small 3D stage. The patient and whoever came with them breathe at the patient's own breathing rate, blink, turn to whoever is talking, and move their mouths and hands while an answer is spoken or read aloud. Each of the six has their own scene: their own companion, room sign and props, and a small performance that fits why they came in (a wave of chest pain, reaching for an inhaler, curling round a sore abdomen, coughing under a shawl, nodding off and reaching for water, lifting an arm that will not move). A button has them speak in turn, each in their own voice.
+- **Natural voices**: speech is made on the server by [Kokoro](https://github.com/hexgrad/kokoro), an open speech model (Apache 2.0). Each character has a voice of their own from a male or a female set, the same every time you meet them, and each patient's pace and pauses follow the state they are in. The 3D mouths follow the loudness of the voice itself. Without the model the browser's own voice is used.
 - **A bedside monitor** with a heart trace and a breathing wave that run at the patient's own rates, and each vital sign flagged high or low.
 - **Screens that draw themselves**: each composed screen appears the way OpenUI streams one, the frame first and then each part.
 - **The same patients in a case list**, with filters and your best score, so nothing depends on driving.
@@ -77,6 +78,7 @@ Gathering 30, Decisions 40, Efficiency 15, Communication 15. The mark is calcula
 ## Honest limits
 
 - **Every patient is invented, and the cases have not been reviewed by a doctor.** They are textbook presentations written for practice. LubDub makes no clinical claims and gives no doses.
+- Voices carry feeling through pace, pauses and the choice of voice. The speech model has no emotion control of its own, so nobody sobs or shouts.
 - Heart, breath and bowel sounds are **synthesised in the browser**, not recordings. Heart tracings are **drawn from the case**, not real recordings. Scan pictures are **drawings**; the finding is in the report.
 - Test prices are invented practice prices.
 - Spoken questions need a browser with speech recognition (Chrome).
@@ -97,10 +99,12 @@ With nothing else, the built-in composer writes every screen. To have a model co
 npm run build && npm start    # one server for the app and the API, on :8787
 ```
 
+The first time speech is used the server fetches the Kokoro model from Hugging Face (about 90 MB) and keeps it in memory. Set `LUBDUB_NO_VOICE=1` to leave it out.
+
 ## Test it
 
 ```bash
-npm test                                 # 32 unit tests: engine, marking, the shared shift clock, case checks, composer, screen validation
+npm test                                 # 37 unit tests: engine, marking, the shared shift clock, case checks, composer, screen validation, voices
 npx playwright install chromium          # once
 npm run e2e                              # 4 browser tests: a full case, a late critical step, every case and level, an emergency shift
 npx tsx scripts/live-check.ts            # with a model configured: asks it for one screen of each kind

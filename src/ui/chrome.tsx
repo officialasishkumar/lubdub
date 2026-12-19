@@ -5,7 +5,8 @@ import { currentVitals } from "../engine/encounter";
 import { caseArt, mascot } from "../art/raw";
 import { go, setSettings, useRoute, useStore } from "../store";
 import { Art } from "./Art";
-import { narrate, onTalker, talkerNow } from "./speech";
+import { onTalker, say, talkerNow } from "./speech";
+import { lineFor } from "./voices";
 
 const Scene3D = lazy(() => import("./Scene3D"));
 
@@ -120,9 +121,8 @@ export function PatientStrip({ c, e, step, onRecheck, badge }: { c: CaseFile; e?
   const theme = useStore((s) => s.settings.theme);
   const [flat, setFlat] = useState(false); // true on a device that cannot draw 3D
   const him = c.sex === "male" ? "him" : "her";
-  const other = /daughter|mother|wife|sister|aunt/i.test(c.companion?.label ?? "") ? "female" : /son|father|husband|brother|uncle/i.test(c.companion?.label ?? "") ? "male" : c.sex === "male" ? "female" : "male";
   /** The patient says what brought them in, then whoever came with them asks for help. No facts are given away. */
-  const hear = () => narrate([{ text: c.quote, who: "patient", sex: c.sex }, ...(c.companion ? [{ text: `Please help ${him}, doctor.`, who: "companion" as const, sex: other as "male" | "female" }] : [])]);
+  const hear = () => void say([lineFor(c, "patient", c.quote, worse), ...(c.companion ? [lineFor(c, "companion", `Please help ${him}, doctor.`)] : [])]);
   return (
     <section aria-label="Patient" style={{ display: "flex", flexWrap: "wrap", alignItems: "stretch", background: "var(--wall)", borderRadius: 28, overflow: "hidden", color: "var(--fg)", fontSize: 14, lineHeight: 1.4, boxShadow: "0 6px 0 var(--lip)" }}>
       <div style={{ flex: "1 1 400px", maxWidth: 560, minHeight: 250, display: "flex" }}>

@@ -6,6 +6,7 @@ import { caseById } from "../src/cases";
 import type { StageRequest } from "../src/openui/compose";
 import { validateStage } from "../src/openui/validate";
 import { SYSTEM, judgePrompt, userPrompt } from "./prompts";
+import { speakWav, voiceReady, warmVoice } from "./voice";
 
 // A small server whose only job is to keep the model key off the browser. Any OpenAI-compatible
 // endpoint works (the OpenUI gateway, Gemini, OpenAI and others); see .env.example.
@@ -41,7 +42,21 @@ function limited(ip: string): boolean {
 }
 
 const app = new Hono();
-app.get("/api/health", (c) => c.json({ model: on() ? MODEL : null }));
+app.get("/api/health", (c) => c.json({ model: on() ? MODEL : null, voice: voiceReady() }));
+
+// One line of speech in a natural voice. The words come from the case or the composed screen.
+app.post("/api/speak", async (c) => {
+  if (!voiceReady()) return c.json({ error: "natural voices are not available" }, 503);
+  if (limited(c.req.header("x-forwarded-for")?.split(",")[0] ?? "local")) return c.json({ error: "too many requests, slow down" }, 429);
+  let body: any;
+  try { body = await c.req.json(); } catch { return c.json({ error: "the request was not JSON" }, 400); }
+  try {
+    const wav = await speakWav(String(body?.text ?? ""), String(body?.voice ?? ""), Number(body?.speed ?? 1));
+    return c.body(new Uint8Array(wav), 200, { "content-type": "audio/wav", "cache-control": "private, max-age=3600" });
+  } catch (err) {
+    return c.json({ error: err instanceof Error ? err.message : "could not speak" }, voiceReady() ? 400 : 503);
+  }
+});
 
 app.post("/api/compose", async (c) => {
   if (!on()) return c.json({ error: "no model is configured" }, 503);
@@ -99,5 +114,6 @@ app.get("*", (c) => {
   return c.body(readFileSync(file), 200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream", "cache-control": file.endsWith("index.html") ? "no-cache" : "public, max-age=31536000, immutable" });
 });
 
+warmVoice();
 const port = Number(process.env.PORT ?? 8787);
 serve({ fetch: app.fetch, port }, () => console.log(`LubDub server on http://localhost:${port} · model: ${on() ? MODEL : "none (built-in composer)"}`));

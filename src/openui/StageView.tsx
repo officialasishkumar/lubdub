@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Renderer, type ActionEvent } from "@openuidev/react-lang";
 import type { CaseFile, Debrief, Encounter } from "../engine/types";
 import { playSound } from "../ui/sound";
-import { mime, speak } from "../ui/speech";
+import { mime, prepare, say } from "../ui/speech";
+import { lineFor } from "../ui/voices";
 import { useStore } from "../store";
 import { StageContext, type StageData } from "./context";
 import { library } from "./library";
@@ -15,8 +16,8 @@ export function StageView({ program, c, e, debrief, typed, onAsk, onTag, busy, e
   const settings = useStore((s) => s.settings);
   const data: StageData = useMemo(() => ({
     c, e, debrief, typed, speech: settings.speech,
-    speak: (text, who = "patient") => speak(text, c.sex, who),
-    talk: (who, text) => mime(who, text),
+    speak: (text, who = "patient") => void say([lineFor(c, who, text, e.worsened)]),
+    talk: (who, text) => { mime(who, text); if (settings.speech) prepare(lineFor(c, who, text, e.worsened)); }, // the voice is fetched ahead, ready for "Read aloud"
     play: (sound, rate) => { if (settings.sound) playSound(sound, rate); },
     tag: (ref, dx) => onTag?.(ref, dx),
   }), [c, e, debrief, typed, settings.speech, settings.sound, onTag]);
