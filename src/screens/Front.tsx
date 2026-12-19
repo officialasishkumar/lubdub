@@ -88,13 +88,13 @@ export function Clinic() {
         <div className="cols">
           <div style={{ position: "relative", flex: "999 1 700px", minWidth: 0 }}>
             {no3d ? flat : <Suspense fallback={flat}><Clinic3D spots={spots} pos={pos} near={c.id} day={theme === "day"} onMove={(gx, gy) => setPos({ gx: clamp(gx, 0.4, 15.6), gy: clamp(gy, 0.6, 11.6) })} onFail={() => setNo3d(true)} /></Suspense>}
-            <div style={{ position: "absolute", left: 0, top: 0, maxWidth: 300 }}><TourCard step={2} /></div>
             <div style={{ position: "absolute", left: 0, bottom: 0, display: "grid", gridTemplateAreas: "'. u .' 'l d r'", gap: 6 }}>
               {arrow("Walk up", "u", "M12 19V5M5 12l7-7 7 7", 0, -1)}{arrow("Walk left", "l", "M19 12H5M12 5l-7 7 7 7", -1, 0)}{arrow("Walk down", "d", "M12 5v14M5 12l7 7 7-7", 0, 1)}{arrow("Walk right", "r", "M5 12h14M12 5l7 7-7 7", 1, 0)}
             </div>
             <a className="btn btn-dark" href="#/cases" style={{ position: "absolute", right: 0, bottom: 0 }}>Open the case list</a>
           </div>
           <aside className="side col" style={{ gap: 22, flexBasis: 320 }}>
+            <TourCard step={2} />
             <section className="card col pop" key={c.id}>
               <div style={{ display: "flex", gap: 14, alignItems: "flex-end" }}><Avatar c={c} bob />
                 <div className="col" style={{ gap: 4, minWidth: 0 }}><span className="eyebrow">Nearest · {near[3]}</span><h1 className="h1" style={{ fontSize: 30 }}>{c.name}, {c.age}</h1></div></div>
