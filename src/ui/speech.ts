@@ -43,3 +43,21 @@ export function listen(onText: (text: string) => void, onEnd: (error?: string) =
   try { rec.start(); } catch { onEnd("Listening could not start."); }
   return () => { try { rec.stop(); } catch { /* not running */ } };
 }
+
+/** Say several lines in turn, each in its own voice, moving the right mouth for each. */
+export function narrate(lines: { text: string; who: Exclude<Talker, null>; sex: "male" | "female" }[]): void {
+  window.clearTimeout(quiet);
+  if (typeof speechSynthesis === "undefined") { let at = 0; for (const l of lines) { window.setTimeout(() => mime(l.who, l.text), at); at += 1200 + l.text.length * 55; } return; }
+  speechSynthesis.cancel();
+  const voices = speechSynthesis.getVoices().filter((v) => v.lang.startsWith("en"));
+  lines.forEach((l, i) => {
+    const u = new SpeechSynthesisUtterance(l.text);
+    const want = l.sex === "female" ? /female|samantha|veena|karen|zira|susan|moira/i : /male|daniel|rishi|alex|david|aaron|fred/i;
+    u.voice = voices.find((v) => /en-IN/i.test(v.lang) && want.test(v.name)) ?? voices.find((v) => want.test(v.name)) ?? voices[0] ?? null;
+    u.rate = 0.95; u.pitch = l.sex === "female" ? 1.12 : 0.88;
+    u.onstart = () => setTalker(l.who);
+    u.onend = u.onerror = () => { if (i === lines.length - 1) setTalker(null); };
+    speechSynthesis.speak(u);
+  });
+  quiet = window.setTimeout(() => setTalker(null), 4000 + lines.reduce((n, l) => n + l.text.length * 95, 0));
+}

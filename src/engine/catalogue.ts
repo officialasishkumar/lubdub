@@ -125,3 +125,14 @@ export function vitalText(key: keyof Vitals | "bp", v: Vitals): string {
   return String(v[key as keyof Vitals]);
 }
 export const clockText = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(Math.floor(min % 60)).padStart(2, "0")}`;
+/** Which way a vital sign is off, if it is. */
+export function vitalFlag(key: keyof Vitals | "bp", v: Vitals): "High" | "Low" | null {
+  switch (key) {
+    case "hr": return v.hr > 100 ? "High" : v.hr < 50 ? "Low" : null;
+    case "bp": return v.sys < 100 ? "Low" : v.sys >= 140 || v.dia >= 90 ? "High" : null;
+    case "spo2": return v.spo2 < 95 ? "Low" : null;
+    case "temp": return v.temp >= 38 ? "High" : v.temp < 35.5 ? "Low" : null;
+    case "rr": return v.rr > 20 ? "High" : v.rr < 10 ? "Low" : null;
+    default: return null;
+  }
+}

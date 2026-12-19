@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Renderer, type ActionEvent } from "@openuidev/react-lang";
 import type { CaseFile, Debrief, Encounter } from "../engine/types";
 import { playSound } from "../ui/sound";
@@ -20,12 +20,23 @@ export function StageView({ program, c, e, debrief, typed, onAsk, onTag, busy, e
     play: (sound, rate) => { if (settings.sound) playSound(sound, rate); },
     tag: (ref, dx) => onTag?.(ref, dx),
   }), [c, e, debrief, typed, settings.speech, settings.sound, onTag]);
+  // A new screen is drawn the way OpenUI streams one: the frame first, then each part as its line arrives.
+  // The program is already complete and checked by now; this only paces how it appears.
+  const lines = useMemo(() => (program ?? "").split("\n"), [program]);
+  const [shown, setShown] = useState(lines.length);
+  useEffect(() => {
+    if (lines.length < 3 || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) { setShown(lines.length); return; }
+    setShown(1);
+    const timer = window.setInterval(() => setShown((n) => { if (n >= lines.length) { window.clearInterval(timer); return n; } return n + 1; }), 55);
+    return () => window.clearInterval(timer);
+  }, [lines]);
+  const drawing = shown < lines.length;
   const onAction = (ev: ActionEvent) => { if (ev.type === "Ask" && typeof ev.params.fact === "string") onAsk?.(ev.params.fact); };
   if (!program) return <>{busy ? <Thinking who={c.name} /> : empty ?? null}</>;
   return (
     <StageContext.Provider value={data}>
       <div style={{ opacity: busy ? 0.55 : 1, transition: "opacity .2s", pointerEvents: busy ? "none" : undefined }} aria-busy={busy}>
-        <Renderer response={program} library={library} isStreaming={false} onAction={onAction} />
+        <Renderer response={drawing ? lines.slice(0, shown).join("\n") : program} library={library} isStreaming={drawing} onAction={onAction} />
       </div>
     </StageContext.Provider>
   );

@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { CASES, caseById } from "../cases";
 import { VITAL_ROWS, vitalAbnormal, vitalText } from "../engine/catalogue";
 import { start } from "../engine/encounter";
@@ -6,6 +6,7 @@ import type { CaseFile, Level, Specialty } from "../engine/types";
 import { caseArt, casesScene, clinicMap, startBg } from "../art/raw";
 import { bestScore, getState, go, setSettings, setState, useStore } from "../store";
 import { Art } from "../ui/Art";
+import { mime } from "../ui/speech";
 import { Avatar, Empty, NAME, PatientStrip, TopBar, TourCard } from "../ui/chrome";
 
 export function beginCase(c: CaseFile): void {
@@ -174,6 +175,8 @@ export function Brief({ id }: { id: string }) {
   const c = caseById(id);
   const current = useStore((s) => s.current);
   const level = useStore((s) => s.settings.level);
+  // The patient says their opening line as you walk in: the mouth moves; the speaker button adds the voice.
+  useEffect(() => { if (!c) return; const t = window.setTimeout(() => mime("patient", c.quote), 700); return () => window.clearTimeout(t); }, [c]);
   if (!c) return <><TopBar crumb="Case list" /><Empty title="That patient is not here" text="The link does not match any case." to="cases" cta="See the case list" /></>;
   const other = current && !current.done ? caseById(current.caseId) : undefined;
   return (
