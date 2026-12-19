@@ -12,14 +12,15 @@ export const Logo = ({ size = 36 }: { size?: number }) => (
 );
 const navLink: CSSProperties = { display: "inline-flex", alignItems: "center", minHeight: 44, padding: "0 12px", color: "var(--fg)", textDecoration: "none", fontWeight: 700 };
 
-export function TopBar({ crumb, clock }: { crumb: string; clock?: number }) {
+export function TopBar({ crumb, clock, clear }: { crumb: string; clock?: number; clear?: boolean }) {
   const inCase = useStore((s) => !!s.current);
   return (
-    <header className="noprint" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 20px", padding: "14px 28px", background: "var(--bg)", color: "var(--fg)" }}>
+    <header className="noprint" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 20px", padding: "14px 28px", background: clear ? "transparent" : "var(--bg)", color: "var(--fg)" }}>
       <a href="#/" style={{ display: "inline-flex", alignItems: "center", gap: 10, minHeight: 44, color: "var(--fg)", textDecoration: "none", fontFamily: "var(--baloo)", fontWeight: 800, fontSize: 22 }}><Logo />{NAME}</a>
       <span className="pill dark">{crumb}</span>
       <nav aria-label="Main" style={{ marginLeft: "auto", display: "flex", flexWrap: "wrap", gap: 2 }}>
         {inCase && <a href="#/play/ask" style={navLink}>Your patient</a>}
+        <a href="#/town" style={navLink}>Town</a>
         <a href="#/clinic" style={navLink}>Clinic</a>
         <a href="#/cases" style={navLink}>Cases</a>
         <a href="#/shift" style={navLink}>Shift</a>
@@ -100,7 +101,7 @@ export function PatientStrip({ c, e, step, onRecheck, badge }: { c: CaseFile; e?
 }
 
 const TOUR: Record<number, [string, string]> = {
-  2: ["Go up to a patient", "Drag to turn the clinic around. Click the floor or a patient to walk there, or use the arrows. Whoever is nearest shows up on the right."],
+  2: ["Go to a patient", "Drive with the arrow keys or W A S D, or click the ground to go there. Stop in a lit circle and press Enter. Drag to look around."],
   3: ["Read the brief", "It is what a doctor would know walking in. It never hints at what is wrong; finding that out is your job."],
   4: ["Ask, examine, test", "Tap a question, or ask in your own words. Every action moves the case clock on by a minute, so choose what matters first."],
   5: ["Decide", "Commit to a diagnosis, the findings that support it, a treatment and where the patient goes. After you confirm, it cannot be changed."],

@@ -6,6 +6,8 @@ LubDub is a practice clinic for medical and nursing students, and for anyone cur
 
 Built for [Burn The Chat](https://www.burnthechat.com/), the OpenUI buildathon (Application track).
 
+![Driving to a house call](docs/town.png)
+
 ![Asking a patient questions](docs/ask.png)
 
 ## There is no chat window
@@ -58,7 +60,8 @@ Gathering 30, Decisions 40, Efficiency 15, Communication 15. The mark is calcula
 ## What is in it
 
 - **Six core cases**: chest pain, breathlessness, abdominal pain, fever and cough, vomiting and thirst, sudden weakness on one side. Each has 15 to 18 history facts, examination findings, test results, look-alike diagnoses, treatments that are essential, acceptable or harmful, a critical step with a time limit, an expert's run, and a handover.
-- **A clinic to walk around**: a 3D model you can drag to turn and scroll to zoom, with a sign for each room. Click the floor or a patient to walk there. The same patients are in a case list with filters and your best score.
+- **A full-screen 3D world you play in.** In the town you drive an ambulance to house calls; inside the clinic you walk the corridor to a bedside. The camera follows you. Drive with the arrow keys or W A S D, or click the ground and the route is found for you round houses and walls. Stop in a lit circle and press Enter to knock, walk in, start a shift or open the case list. Drag to look around, scroll to zoom, and pop the eight floating icons on the way. It opens with a click-to-start reveal.
+- **The same patients in a case list**, with filters and your best score, so nothing depends on driving.
 - **The consultation**: ask (tap, type or speak), examine by area and method, order from a catalogue of 22 tests with costs and waiting times, read results, keep notes, rank what you suspect and tag findings to it, then commit to a diagnosis, supporting findings, treatment and disposition. Urgent treatments can be given early, on the clock.
 - **An emergency shift**: all six patients arrive over twenty minutes and share one clock. You choose who to see and in what order; tests keep cooking while you are with someone else, and a patient left waiting too long gets worse and costs marks.
 - **Three levels**: Study (suggested questions, hints, explanations of hard words), Exam and Hard (neither).
@@ -107,8 +110,8 @@ The browser tests run the built app with no model, so they prove every screen wo
 src/engine/     cases' shape, catalogue, the encounter (pure functions), marking, case checks
 src/cases/      the six cases
 src/openui/     the component library, the built-in composer, validation, the client
-src/screens/    start, clinic, case list, emergency shift, brief, consultation, closing, debrief, replay, profile, behind the scenes, settings
-src/ui/         shared pieces, sounds, speech, the tracing drawing
+src/screens/    start, the 3D world (town and clinic), case list, emergency shift, brief, consultation, closing, debrief, replay, profile, behind the scenes, settings
+src/ui/         shared pieces, the 3D world engine, sounds, speech, the tracing drawing
 src/art/        illustrations
 server/         the model endpoint and its prompts
 tests/  e2e/    unit and browser tests

@@ -185,27 +185,29 @@ test("every case opens, and the clinic, hints, levels and themes work", async ({
   await expect(page.getByText("Hints used 1")).toBeVisible();
   await expect(page.getByText(/stroke/i)).toHaveCount(0);
 
-  // The clinic: walk with the arrows and the nearest patient changes.
-  await page.goto("/#/clinic");
-  await expect(page.getByRole("heading", { name: /, \d+/ }).first()).toBeVisible();
-  // The clinic is a 3D model: dragging turns it, and clicking the floor walks there.
-  const model = page.getByTestId("clinic-3d");
-  await expect(model.locator("canvas")).toBeVisible();
-  const box = (await model.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 2 + 200, box.y + box.height / 2 - 40, { steps: 8 });
-  await page.mouse.up();
-  await expect(page.getByRole("heading", { name: "Ramesh, 58" })).toBeVisible(); // turning the view moves nobody
-  await page.getByRole("button", { name: "Reset the view" }).click();
-  for (let i = 0; i < 12; i++) await page.getByRole("button", { name: "Walk right" }).click();
-  for (let i = 0; i < 5; i++) await page.getByRole("button", { name: "Walk up" }).click();
-  await expect(page.getByRole("heading", { name: "Kabir, 21" })).toBeVisible();
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/02-clinic.png`, fullPage: true });
+  // The town is a full-screen 3D world. Light it up, drive with the keys, then be driven to a house call.
+  await page.goto("/#/town");
+  const world = page.getByTestId("world");
+  await expect(world.locator("canvas")).toBeVisible();
+  await page.getByRole("button", { name: /Start: light up the town/ }).click();
+  await expect(page.getByRole("heading", { name: "House calls" })).toBeVisible();
+  const x0 = Number(await world.getAttribute("data-x"));
+  await page.keyboard.down("ArrowRight"); await page.waitForTimeout(900); await page.keyboard.up("ArrowRight");
+  expect(Number(await world.getAttribute("data-x"))).toBeGreaterThan(x0 + 0.5);
+  await page.getByRole("button", { name: "Drive to Kabir" }).click(); // the route goes round the houses on its own
+  await expect(page.getByRole("heading", { name: "Kabir, 21" })).toBeVisible({ timeout: 30_000 });
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/02b-town.png` });
+
+  // Inside the clinic you walk; walls are in the way and the route finds the door.
+  await page.getByRole("link", { name: "Go inside the clinic" }).click();
+  await expect(page.getByRole("heading", { name: "Patients waiting" })).toBeVisible();
+  await page.getByRole("button", { name: "Walk to Savitri" }).click();
+  await expect(page.getByRole("heading", { name: "Savitri, 72" })).toBeVisible({ timeout: 30_000 });
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/02-clinic.png` });
 
   // Exam level: no suggested questions and no hints.
   await page.getByRole("button", { name: "Exam", exact: true }).click();
-  await page.getByRole("link", { name: "Go to this patient →" }).click();
+  await page.getByRole("button", { name: /Go to this patient/ }).click();
   await page.getByRole("button", { name: /Start the consultation/ }).click();
   await expect(page.getByText(/no suggested questions/)).toBeVisible();
   await expect(page.getByRole("button", { name: /Get a hint/ })).toHaveCount(0);

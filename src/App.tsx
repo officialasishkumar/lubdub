@@ -1,6 +1,7 @@
 import { useRoute } from "./store";
 import { Shell } from "./ui/chrome";
-import { Brief, Cases, Clinic, Start } from "./screens/Front";
+import { Brief, Cases, Start } from "./screens/Front";
+import { World } from "./screens/World";
 import { Play } from "./screens/Play";
 import { Close, DebriefScreen, Replay } from "./screens/After";
 import { Behind, Profile, Settings } from "./screens/More";
@@ -11,7 +12,8 @@ export function App() {
   let screen;
   switch (page) {
     case undefined: screen = <Start />; break;
-    case "clinic": screen = <Clinic />; break;
+    case "town": screen = <World place="town" />; break;
+    case "clinic": screen = <World place="clinic" />; break;
     case "cases": screen = <Cases />; break;
     case "brief": screen = <Brief id={arg ?? ""} />; break;
     case "play": screen = <Play step={arg ?? "ask"} />; break;

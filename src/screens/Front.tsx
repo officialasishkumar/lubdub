@@ -1,4 +1,4 @@
-import { Suspense, lazy, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { CASES, caseById } from "../cases";
 import { VITAL_ROWS, vitalAbnormal, vitalText } from "../engine/catalogue";
 import { start } from "../engine/encounter";
@@ -7,8 +7,6 @@ import { caseArt, casesScene, clinicMap, startBg } from "../art/raw";
 import { bestScore, getState, go, setSettings, setState, useStore } from "../store";
 import { Art } from "../ui/Art";
 import { Avatar, Empty, NAME, PatientStrip, TopBar, TourCard } from "../ui/chrome";
-
-const Clinic3D = lazy(() => import("../ui/Clinic3D"));
 
 export function beginCase(c: CaseFile): void {
   const s = getState().settings;
@@ -29,11 +27,11 @@ export function Start() {
         <a href="#/cases" style={link}>Case list</a><a href="#/profile" style={link}>Profile</a><a href="#/settings" style={link}>Settings</a>
       </div>
       <div style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", gap: 18, padding: "24px 24px 0" }}>
-        <span className="pill dark" style={pill}>A clinic you can walk around · every patient is invented</span>
+        <span className="pill dark" style={pill}>A town you can drive around · every patient is invented</span>
         <h1 style={{ margin: 0, fontFamily: "var(--baloo)", fontWeight: 800, fontSize: "clamp(64px, 12vw, 112px)", lineHeight: 0.95, color: "var(--fg)", textShadow: "0 8px 0 var(--lip)" }}>{NAME}</h1>
         <p style={{ margin: 0, maxWidth: 640, fontSize: 22, fontWeight: 500, textWrap: "balance" }}>You play the doctor. Meet a patient, find out what is wrong, decide what to do, and get marked on how you did.</p>
         <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 16, paddingTop: 8 }}>
-          <a className="btn btn-primary bob" href="#/clinic" style={{ minHeight: 68, padding: "0 36px", borderRadius: 22, fontWeight: 800, fontSize: 28, boxShadow: "0 7px 0 #C98A00" }}>Walk into the clinic →</a>
+          <a className="btn btn-primary bob" href="#/town" style={{ minHeight: 68, padding: "0 36px", borderRadius: 22, fontWeight: 800, fontSize: 28, boxShadow: "0 7px 0 #C98A00" }}>Drive into town →</a>
           <a className="btn btn-primary" href={`#/brief/${CASES[0].id}`} style={{ minHeight: 68, padding: "0 28px", borderRadius: 22, fontSize: 24, background: "var(--card)", color: "var(--ink)", boxShadow: "0 7px 0 var(--lip)" }}>Go straight to the first patient</a>
         </div>
         <span className="fgm" style={{ fontSize: 14 }}>This is practice. It makes no clinical claims.</span>
@@ -41,7 +39,7 @@ export function Start() {
       {!tourDone && (
         <div style={{ position: "relative", marginTop: "auto", padding: "14px 28px 18px", display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", background: "var(--bg2)" }}>
           <span className="baloo" style={{ fontWeight: 700, fontSize: 18 }}>First time? The tour explains each step once</span>
-          {["Enter the clinic", "Go to a patient", "Read the brief", "Ask, examine, test", "Decide", "Close", "Debrief"].map((t, i) => <span key={t} className="pill dark" style={{ fontSize: 14 }}>{i + 1} {t}</span>)}
+          {["Drive into town", "Go to a patient", "Read the brief", "Ask, examine, test", "Decide", "Close", "Debrief"].map((t, i) => <span key={t} className="pill dark" style={{ fontSize: 14 }}>{i + 1} {t}</span>)}
           <button className="btn btn-dark" style={{ marginLeft: "auto" }} onClick={() => setSettings({ tourDone: true })}>Skip the tour</button>
         </div>
       )}
@@ -58,9 +56,6 @@ export function Clinic() {
   const level = useStore((s) => s.settings.level);
   const [pos, setPos] = useState({ gx: 3.2, gy: 5.4 });
   const [drag, setDrag] = useState(false);
-  const [no3d, setNo3d] = useState(false);
-  const theme = useStore((s) => s.settings.theme);
-  const spots = useMemo(() => SPOTS.map(([id, gx, gy]) => ({ c: caseById(id)!, gx, gy })), []);
   const box = useRef<HTMLDivElement>(null);
   const at = (ev: React.PointerEvent) => {
     const r = box.current!.querySelector("svg")!.getBoundingClientRect();
@@ -72,7 +67,7 @@ export function Clinic() {
   const c = caseById(near[0])!;
   const fx = clamp(pos.gx - 1.1, 0.4, 15.6), fy = clamp(pos.gy + 0.9, 0.6, 11.6);
   const vars = { "--dx": `${(pos.gx - pos.gy) * 44}px`, "--dy": `${(pos.gx + pos.gy) * 22}px`, "--mx": `${(fx - fy) * 44}px`, "--my": `${(fx + fy) * 22}px`, "--tr": drag ? "none" : "transform .3s ease-out" } as CSSProperties;
-  // The flat drawing is what shows while the 3D clinic loads, and on a device that cannot draw 3D.
+  // The flat clinic: what a device sees when it cannot draw the 3D world.
   const flat = (
             <div ref={box} style={{ ...vars, touchAction: "none", cursor: drag ? "grabbing" : "grab" }}
               onPointerDown={(ev) => { (ev.currentTarget as HTMLElement).setPointerCapture?.(ev.pointerId); setDrag(true); at(ev); }}
@@ -87,7 +82,7 @@ export function Clinic() {
       <div className="page">
         <div className="cols">
           <div style={{ position: "relative", flex: "999 1 700px", minWidth: 0 }}>
-            {no3d ? flat : <Suspense fallback={flat}><Clinic3D spots={spots} pos={pos} near={c.id} day={theme === "day"} onMove={(gx, gy) => setPos({ gx: clamp(gx, 0.4, 15.6), gy: clamp(gy, 0.6, 11.6) })} onFail={() => setNo3d(true)} /></Suspense>}
+            {flat}
             <div style={{ position: "absolute", left: 0, bottom: 0, display: "grid", gridTemplateAreas: "'. u .' 'l d r'", gap: 6 }}>
               {arrow("Walk up", "u", "M12 19V5M5 12l7-7 7 7", 0, -1)}{arrow("Walk left", "l", "M19 12H5M12 5l-7 7 7 7", -1, 0)}{arrow("Walk down", "d", "M12 5v14M5 12l7 7 7-7", 0, 1)}{arrow("Walk right", "r", "M5 12h14M12 5l7 7-7 7", 1, 0)}
             </div>
@@ -100,7 +95,7 @@ export function Clinic() {
                 <div className="col" style={{ gap: 4, minWidth: 0 }}><span className="eyebrow">Nearest · {near[3]}</span><h1 className="h1" style={{ fontSize: 30 }}>{c.name}, {c.age}</h1></div></div>
               <div className="row"><span className="pill soft">{c.complaint}</span><span className={`pill ${c.urgency === "Critical" ? "abn" : "soft"}`}>{c.urgency}</span></div>
               <a className="btn btn-primary" href={`#/brief/${c.id}`}>Go to this patient →</a>
-              <span className="mut" style={{ fontSize: 13 }}>Drag to turn the clinic and scroll to zoom. Click the floor or a patient to walk there, or use the arrows. Everyone here is also in the case list.</span>
+              <span className="mut" style={{ fontSize: 13 }}>This device cannot draw the 3D clinic, so here is the flat one. Drag your doctor across the floor, or use the arrows. Everyone here is also in the case list.</span>
             </section>
             <section className="panel">
               <h2 className="h2">How do you want to play?</h2>
@@ -132,7 +127,7 @@ export function Cases() {
           <div className="col" style={{ flex: "1 1 380px", minWidth: 0 }}>
             <h1 className="h1" style={{ fontSize: 56 }}>Pick a patient</h1>
             <span className="fgm" style={{ fontSize: 17 }}>The same six patients as in the clinic. You never see the diagnosis here.</span>
-            <div className="row"><a className="btn btn-primary" href={`#/brief/${day.id}`}>Case of the day →</a><a className="btn btn-dark" href="#/clinic">Walk there instead</a></div>
+            <div className="row"><a className="btn btn-primary" href={`#/brief/${day.id}`}>Case of the day →</a><a className="btn btn-dark" href="#/town">Drive there instead</a></div>
           </div>
           <Art html={casesScene.replace(/style="[^"]*"/, 'style="display:block;width:100%;height:100%"')} label="Six patients waiting on beds in a row, with the clinic mascot walking past them" style={{ flex: "1 1 520px", minWidth: 0, maxWidth: 760, maxHeight: 430 }} />
         </div>
