@@ -100,7 +100,7 @@ export function PatientStrip({ c, e, step, onRecheck, badge }: { c: CaseFile; e?
 }
 
 const TOUR: Record<number, [string, string]> = {
-  2: ["Go up to a patient", "Drag yourself across the floor, or use the arrows. Whoever is nearest shows up on the right."],
+  2: ["Go up to a patient", "Drag to turn the clinic around. Click the floor or a patient to walk there, or use the arrows. Whoever is nearest shows up on the right."],
   3: ["Read the brief", "It is what a doctor would know walking in. It never hints at what is wrong; finding that out is your job."],
   4: ["Ask, examine, test", "Tap a question, or ask in your own words. Every action moves the case clock on by a minute, so choose what matters first."],
   5: ["Decide", "Commit to a diagnosis, the findings that support it, a treatment and where the patient goes. After you confirm, it cannot be changed."],

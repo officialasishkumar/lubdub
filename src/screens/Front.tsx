@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties } from "react";
+import { Suspense, lazy, useMemo, useRef, useState, type CSSProperties } from "react";
 import { CASES, caseById } from "../cases";
 import { VITAL_ROWS, vitalAbnormal, vitalText } from "../engine/catalogue";
 import { start } from "../engine/encounter";
@@ -7,6 +7,8 @@ import { caseArt, casesScene, clinicMap, startBg } from "../art/raw";
 import { bestScore, getState, go, setSettings, setState, useStore } from "../store";
 import { Art } from "../ui/Art";
 import { Avatar, Empty, NAME, PatientStrip, TopBar, TourCard } from "../ui/chrome";
+
+const Clinic3D = lazy(() => import("../ui/Clinic3D"));
 
 export function beginCase(c: CaseFile): void {
   const s = getState().settings;
@@ -54,8 +56,11 @@ const LEVELS: [Level, string][] = [["study", "Study"], ["exam", "Exam"], ["hard"
 
 export function Clinic() {
   const level = useStore((s) => s.settings.level);
-  const [pos, setPos] = useState({ gx: 2, gy: 6.4 });
+  const [pos, setPos] = useState({ gx: 3.2, gy: 5.4 });
   const [drag, setDrag] = useState(false);
+  const [no3d, setNo3d] = useState(false);
+  const theme = useStore((s) => s.settings.theme);
+  const spots = useMemo(() => SPOTS.map(([id, gx, gy]) => ({ c: caseById(id)!, gx, gy })), []);
   const box = useRef<HTMLDivElement>(null);
   const at = (ev: React.PointerEvent) => {
     const r = box.current!.querySelector("svg")!.getBoundingClientRect();
@@ -67,6 +72,14 @@ export function Clinic() {
   const c = caseById(near[0])!;
   const fx = clamp(pos.gx - 1.1, 0.4, 15.6), fy = clamp(pos.gy + 0.9, 0.6, 11.6);
   const vars = { "--dx": `${(pos.gx - pos.gy) * 44}px`, "--dy": `${(pos.gx + pos.gy) * 22}px`, "--mx": `${(fx - fy) * 44}px`, "--my": `${(fx + fy) * 22}px`, "--tr": drag ? "none" : "transform .3s ease-out" } as CSSProperties;
+  // The flat drawing is what shows while the 3D clinic loads, and on a device that cannot draw 3D.
+  const flat = (
+            <div ref={box} style={{ ...vars, touchAction: "none", cursor: drag ? "grabbing" : "grab" }}
+              onPointerDown={(ev) => { (ev.currentTarget as HTMLElement).setPointerCapture?.(ev.pointerId); setDrag(true); at(ev); }}
+              onPointerMove={(ev) => { if (drag) at(ev); }} onPointerUp={() => setDrag(false)} onPointerCancel={() => setDrag(false)}>
+              <Art html={clinicMap.replace('style="display: block; width: 100%; height: auto; touch-action: none; cursor: grab"', 'style="display:block;width:100%;height:auto"')} style={{ display: "block", width: "100%" }} label="The clinic seen from above at an angle: consulting rooms, a corridor, reception and the emergency bay, with patients waiting" />
+            </div>
+  );
   const arrow = (label: string, area: string, d: string, ax: number, ay: number) => <button aria-label={label} onClick={() => move(ax, ay)} style={{ gridArea: area, width: 52, height: 52, border: 0, borderRadius: 14, background: "var(--card)", color: "var(--ink)", boxShadow: "0 4px 0 var(--lip)", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg></button>;
   return (
     <>
@@ -74,11 +87,7 @@ export function Clinic() {
       <div className="page">
         <div className="cols">
           <div style={{ position: "relative", flex: "999 1 700px", minWidth: 0 }}>
-            <div ref={box} style={{ ...vars, touchAction: "none", cursor: drag ? "grabbing" : "grab" }}
-              onPointerDown={(ev) => { (ev.currentTarget as HTMLElement).setPointerCapture?.(ev.pointerId); setDrag(true); at(ev); }}
-              onPointerMove={(ev) => { if (drag) at(ev); }} onPointerUp={() => setDrag(false)} onPointerCancel={() => setDrag(false)}>
-              <Art html={clinicMap.replace('style="display: block; width: 100%; height: auto; touch-action: none; cursor: grab"', 'style="display:block;width:100%;height:auto"')} style={{ display: "block", width: "100%" }} label="The clinic seen from above at an angle: consulting rooms, a corridor, reception and the emergency bay, with patients waiting" />
-            </div>
+            {no3d ? flat : <Suspense fallback={flat}><Clinic3D spots={spots} pos={pos} near={c.id} day={theme === "day"} onMove={(gx, gy) => setPos({ gx: clamp(gx, 0.4, 15.6), gy: clamp(gy, 0.6, 11.6) })} onFail={() => setNo3d(true)} /></Suspense>}
             <div style={{ position: "absolute", left: 0, top: 0, maxWidth: 300 }}><TourCard step={2} /></div>
             <div style={{ position: "absolute", left: 0, bottom: 0, display: "grid", gridTemplateAreas: "'. u .' 'l d r'", gap: 6 }}>
               {arrow("Walk up", "u", "M12 19V5M5 12l7-7 7 7", 0, -1)}{arrow("Walk left", "l", "M19 12H5M12 5l-7 7 7 7", -1, 0)}{arrow("Walk down", "d", "M12 5v14M5 12l7 7 7-7", 0, 1)}{arrow("Walk right", "r", "M5 12h14M12 5l7 7-7 7", 1, 0)}
@@ -91,7 +100,7 @@ export function Clinic() {
                 <div className="col" style={{ gap: 4, minWidth: 0 }}><span className="eyebrow">Nearest · {near[3]}</span><h1 className="h1" style={{ fontSize: 30 }}>{c.name}, {c.age}</h1></div></div>
               <div className="row"><span className="pill soft">{c.complaint}</span><span className={`pill ${c.urgency === "Critical" ? "abn" : "soft"}`}>{c.urgency}</span></div>
               <a className="btn btn-primary" href={`#/brief/${c.id}`}>Go to this patient →</a>
-              <span className="mut" style={{ fontSize: 13 }}>Drag your doctor anywhere on the floor, or use the arrows. Your lantern friend tags along. Everyone here is also in the case list.</span>
+              <span className="mut" style={{ fontSize: 13 }}>Drag to turn the clinic and scroll to zoom. Click the floor or a patient to walk there, or use the arrows. Everyone here is also in the case list.</span>
             </section>
             <section className="panel">
               <h2 className="h2">How do you want to play?</h2>

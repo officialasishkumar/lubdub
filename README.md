@@ -58,7 +58,7 @@ Gathering 30, Decisions 40, Efficiency 15, Communication 15. The mark is calcula
 ## What is in it
 
 - **Six core cases**: chest pain, breathlessness, abdominal pain, fever and cough, vomiting and thirst, sudden weakness on one side. Each has 15 to 18 history facts, examination findings, test results, look-alike diagnoses, treatments that are essential, acceptable or harmful, a critical step with a time limit, an expert's run, and a handover.
-- **A clinic to walk around**, and the same patients in a case list with filters and your best score.
+- **A clinic to walk around**: a 3D model you can drag to turn and scroll to zoom, with a sign for each room. Click the floor or a patient to walk there. The same patients are in a case list with filters and your best score.
 - **The consultation**: ask (tap, type or speak), examine by area and method, order from a catalogue of 22 tests with costs and waiting times, read results, keep notes, rank what you suspect and tag findings to it, then commit to a diagnosis, supporting findings, treatment and disposition. Urgent treatments can be given early, on the clock.
 - **An emergency shift**: all six patients arrive over twenty minutes and share one clock. You choose who to see and in what order; tests keep cooking while you are with someone else, and a patient left waiting too long gets worse and costs marks.
 - **Three levels**: Study (suggested questions, hints, explanations of hard words), Exam and Hard (neither).

@@ -188,6 +188,16 @@ test("every case opens, and the clinic, hints, levels and themes work", async ({
   // The clinic: walk with the arrows and the nearest patient changes.
   await page.goto("/#/clinic");
   await expect(page.getByRole("heading", { name: /, \d+/ }).first()).toBeVisible();
+  // The clinic is a 3D model: dragging turns it, and clicking the floor walks there.
+  const model = page.getByTestId("clinic-3d");
+  await expect(model.locator("canvas")).toBeVisible();
+  const box = (await model.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 200, box.y + box.height / 2 - 40, { steps: 8 });
+  await page.mouse.up();
+  await expect(page.getByRole("heading", { name: "Ramesh, 58" })).toBeVisible(); // turning the view moves nobody
+  await page.getByRole("button", { name: "Reset the view" }).click();
   for (let i = 0; i < 12; i++) await page.getByRole("button", { name: "Walk right" }).click();
   for (let i = 0; i < 5; i++) await page.getByRole("button", { name: "Walk up" }).click();
   await expect(page.getByRole("heading", { name: "Kabir, 21" })).toBeVisible();
