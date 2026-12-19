@@ -140,9 +140,9 @@ function Suspects({ c, e, update, compact }: { c: CaseFile; e: Encounter; update
     <>
       {e.suspects.length === 0 && !compact && <span className="mut" style={{ fontSize: 14 }}>Nothing yet. Add what you think this could be, most likely first.</span>}
       {e.suspects.map((s, i) => { const n = e.notes.filter((x) => x.tag === s).length; return (
-        <div key={s} className={`rowitem ${i === 0 && !compact ? "on" : ""}`}>
-          <span className="mono mut">{i + 1}</span><span style={{ fontWeight: 700, flex: 1 }}>{dxLabel(c, s)}</span>
-          {!compact && <span className={`pill ${n ? "info" : "soft"}`} style={n ? undefined : { background: "#FFFFFF" }}>{n ? `${n} supports` : "No tags yet"}</span>}
+        <div key={s} className={`rowitem ${i === 0 && !compact ? "on" : ""}`} style={{ flexWrap: "nowrap" }}>
+          <span className="mono mut">{i + 1}</span><span style={{ fontWeight: 700, flex: "1 1 110px" }}>{dxLabel(c, s)}</span>
+          {!compact && n > 0 && <span className="pill info">{n} supports</span>}
           {!compact && i > 0 && <button aria-label={`Move ${dxLabel(c, s)} up`} className="btn btn-soft sm" style={{ padding: "0 10px" }} onClick={() => move(i, -1)}>↑</button>}
           {!compact && i < e.suspects.length - 1 && <button aria-label={`Move ${dxLabel(c, s)} down`} className="btn btn-soft sm" style={{ padding: "0 10px" }} onClick={() => move(i, 1)}>↓</button>}
           <button aria-label={`Remove ${dxLabel(c, s)}`} className="btn btn-soft sm" style={{ padding: "0 10px" }} onClick={() => update(E.setSuspects(c, e, e.suspects.filter((x) => x !== s)))}>×</button>
@@ -171,7 +171,7 @@ function AskStep({ c, e, k, busy, who, switchWho, askFact, askTyped, hint, speci
         <TourCard step={4} />
         {busy === "ask" && !k.ask ? <Thinking who={c.name} /> : <StageView program={k.ask} c={c} e={e} typed={k.typed} onAsk={askFact} busy={busy === "ask"} />}
         <div className="col" style={{ gap: 8 }}>
-          <form style={{ display: "flex", gap: 12, alignItems: "center" }} onSubmit={(ev) => { ev.preventDefault(); submit(); }}>
+          <form style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }} onSubmit={(ev) => { ev.preventDefault(); submit(); }}>
             {c.companion && (
               <div role="group" aria-label="Ask whom" className="seg" style={{ flex: "none" }}>
                 <button type="button" aria-pressed={who === "patient"} onClick={() => switchWho("patient")}>{c.name}</button>
@@ -179,7 +179,7 @@ function AskStep({ c, e, k, busy, who, switchWho, askFact, askTyped, hint, speci
               </div>
             )}
             <label htmlFor="own" className="sr">Ask in your own words</label>
-            <input id="own" className="field dark" style={{ flex: 1 }} type="text" autoComplete="off" maxLength={200} value={text} onChange={(ev) => setText(ev.target.value)} placeholder={e.level === "study" ? "Or ask in your own words…" : `Ask ${who === "patient" ? c.name : c.companion?.label} in your own words…`} />
+            <input id="own" className="field dark" style={{ flex: "1 1 220px" }} type="text" autoComplete="off" maxLength={200} value={text} onChange={(ev) => setText(ev.target.value)} placeholder={e.level === "study" ? "Or ask in your own words…" : `Ask ${who === "patient" ? c.name : c.companion?.label} in your own words…`} />
             {text.trim() ? <button className="btn btn-primary" style={{ minHeight: 56, borderRadius: 18 }} disabled={!!busy}>Ask</button>
               : speech && canListen() && <button type="button" aria-label="Speak a question" aria-pressed={hearing} onClick={mic} disabled={!!busy} className={hearing ? "beat" : undefined} style={{ flex: "none", width: 56, height: 56, border: 0, borderRadius: 18, background: hearing ? "#FF7A59" : "#FFC233", color: "#1B1F4A", display: "inline-flex", alignItems: "center", justifyContent: "center", boxShadow: "0 5px 0 #C98A00" }}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0014 0M12 18v3" /></svg></button>}
           </form>
@@ -218,7 +218,7 @@ function ExamineStep({ c, e, k, busy, examine }: { c: CaseFile; e: Encounter; k:
         <svg role="img" aria-label={`Body outline with ${areaLabel(area).toLowerCase()} selected`} viewBox="0 0 220 400" style={{ flex: "0 0 200px", height: 360 }}>
           <circle cx="110" cy="48" r="36" fill={c.look.skin} /><path d="M76 44c0-22 14-34 34-34s34 12 34 34c-10-12-22-16-34-16s-24 4-34 16z" fill={c.look.hair} />
           <rect x="62" y="92" width="96" height="150" rx="34" fill={c.look.body} /><rect x="26" y="100" width="30" height="130" rx="15" fill={c.look.body} /><rect x="164" y="100" width="30" height="130" rx="15" fill={c.look.body} />
-          <rect x="70" y="232" width="36" height="150" rx="18" fill="#262B63" stroke="var(--line)" strokeWidth="2" /><rect x="114" y="232" width="36" height="150" rx="18" fill="#262B63" stroke="var(--line)" strokeWidth="2" />
+          <rect x="70" y="232" width="36" height="150" rx="18" style={{ fill: "var(--bg3)" }} /><rect x="114" y="232" width="36" height="150" rx="18" style={{ fill: "var(--bg3)" }} />
           {area === "general" ? <rect className="tw" x="14" y="4" width="192" height="390" rx="40" fill="none" stroke="#FFC233" strokeWidth="5" strokeDasharray="10 8" /> : <circle className="beat" cx={x} cy={y} r={r} fill="#FFC233" opacity=".9" />}
           {area === "heart" && <path d="M124 150c-14-9-16-18-10-23 4-3 8-1 10 3 2-4 6-6 10-3 6 5 4 14-10 23z" fill="#FF7A59" />}
         </svg>
@@ -300,7 +300,7 @@ function ResultsStep({ c, e, k, busy, tag, update }: { c: CaseFile; e: Encounter
       </div>
       {wait.length > 0 && (
         <div className="row panel" style={{ flexDirection: "row" }}>
-          <div className="col" style={{ gap: 2, flex: "1 1 320px" }}><span className="baloo" style={{ fontWeight: 700, fontSize: 20 }}>{testDef(wait[0].test)!.name} is next, in {wait[0].ready - e.clock} minutes</span><span className="fgm">Keep asking and examining while it cooks, or let the clock run. Waiting is not free: a sick patient can get worse.</span></div>
+          <div className="col" style={{ gap: 2, flex: "1 1 320px" }}><span className="baloo" style={{ fontWeight: 700, fontSize: 20 }}>{testDef(wait[0].test)!.name} is next, in {wait[0].ready - e.clock} minute{wait[0].ready - e.clock === 1 ? "" : "s"}</span><span className="fgm">Keep asking and examining while it cooks, or let the clock run. Waiting is not free: a sick patient can get worse.</span></div>
           <button className="btn btn-dark" onClick={() => update(E.waitForNext(c, e))}>Wait for it · {wait[0].ready - e.clock} min</button>
         </div>
       )}
@@ -371,15 +371,15 @@ function DecideStep({ c, e, update }: { c: CaseFile; e: Encounter; update: Upd }
         </section>
         <section className="card col" style={sect}>{head(2, "Supporting findings", "Up to three, from your notes")}
           {cites.length === 0 && <span className="mut">Your notes are empty. Ask, examine or test first, and what you find can be cited here.</span>}
-          <div className="col" style={{ gap: 8, maxHeight: 330, overflowY: "auto" }}>
+          <div className="list" style={{ maxHeight: 360 }}>
             {cites.map(({ note }) => { const on = findings.includes(note.ref!); return <label key={note.ref} className={`rowitem ${on ? "on" : ""}`} style={{ flexWrap: "nowrap" }}><input type="checkbox" checked={on} disabled={!on && findings.length >= 3} onChange={() => setFindings(on ? findings.filter((x) => x !== note.ref) : [...findings, note.ref!])} /><span style={{ fontWeight: on ? 700 : 500 }}>{note.text}</span></label>; })}
           </div>
         </section>
         <section className="card col" style={sect}>{head(3, "Treatment", "One or more · no doses here")}
           <label htmlFor="tx" className="sr">Search treatments</label>
-          <input id="tx" className="field" type="search" value={search} onChange={(ev) => setSearch(ev.target.value)} placeholder="Search medicines and procedures…" />
+          <input id="tx" className="field" type="search" value={search} onChange={(ev) => { setSearch(ev.target.value); if (ev.target.value) setKind(""); }} placeholder="Search medicines and procedures…" />
           <div className="row" style={{ gap: 6 }}>{KINDS.map((x) => <button key={x} className="pill soft" style={{ border: 0, minHeight: 32, background: kind === x ? "#1B1F4A" : undefined, color: kind === x ? "#FFF7E8" : undefined }} aria-pressed={kind === x} onClick={() => setKind(kind === x ? "" : x)}>{x}</button>)}</div>
-          {found.length > 0 && <div className="col" style={{ gap: 6, maxHeight: 190, overflowY: "auto" }}>{found.map((t) => <button key={t.id} className="rowitem" style={{ justifyContent: "space-between" }} onClick={() => { setTx([...tx, t.id]); setSearch(""); }}><span style={{ fontWeight: 700 }}>{t.name}</span><span className="mut" style={{ fontSize: 13 }}>{t.purpose}</span></button>)}</div>}
+          {found.length > 0 && <div className="list" style={{ gap: 6, maxHeight: 230 }}>{found.map((t) => <button key={t.id} className="rowitem" style={{ justifyContent: "space-between" }} onClick={() => { setTx([...tx, t.id]); setSearch(""); }}><span style={{ fontWeight: 700 }}>{t.name}</span><span className="mut" style={{ fontSize: 13 }}>{t.purpose}</span></button>)}</div>}
           {search.trim() && found.length === 0 && <span className="mut">Nothing in the catalogue matches “{search}”.</span>}
           {all.map((id) => { const t = treatmentDef(id)!; const g = e.given.find((x) => x.id === id); return (
             <div key={id} className="rowitem on" style={{ justifyContent: "space-between" }}><span style={{ fontWeight: 700, flex: "1 1 180px" }}>{t.name}</span><span className="mut" style={{ fontSize: 13 }}>{t.kind}</span>

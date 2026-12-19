@@ -71,7 +71,9 @@ a{color:#2A3FA8}a:hover{color:#1B1F4A}
 .pill.coral{background:#FF7A59;color:#1B1F4A}
 .rowitem{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;min-height:48px;padding:8px 14px;border-radius:12px;background:var(--card2);border:0;color:var(--ink);text-align:left;width:100%}
 .rowitem.on{background:#FFE9A8}
-label.rowitem{cursor:pointer}
+label.rowitem{cursor:pointer;flex-wrap:nowrap}
+.list{display:flex;flex-direction:column;gap:8px;overflow-y:auto}
+.list>*{flex:none}
 .rowitem input[type=radio],.rowitem input[type=checkbox]{width:22px;height:22px;accent-color:#1B1F4A;flex:none}
 .logrow{display:flex;gap:12px;padding:10px 0;border-top:2px solid var(--card2)}
 .time{flex:none;font-family:var(--mono);font-size:13px;color:var(--mut)}
@@ -79,7 +81,7 @@ label.rowitem{cursor:pointer}
 .seg button{min-height:40px;padding:0 16px;border:0;border-radius:10px;background:transparent;color:var(--fg);font-weight:700}
 .seg button[aria-pressed="true"]{background:var(--card);color:var(--ink)}
 .seg.light{background:var(--card2)}
-.seg.light button{flex:1;color:var(--ink)}
+.seg.light button{flex:1;color:var(--ink);padding:0 8px;white-space:nowrap;font-size:14px}
 .seg.light button[aria-pressed="true"]{background:#1B1F4A;color:#FFF7E8}
 .field{min-height:48px;padding:0 16px;border:2px solid #8E93B8;border-radius:14px;background:#FFFFFF;color:#1B1F4A;min-width:0}
 .field.dark{min-height:56px;padding:0 20px;border:3px solid var(--line);border-radius:18px;background:var(--bg2);color:var(--fg);font-size:16px}

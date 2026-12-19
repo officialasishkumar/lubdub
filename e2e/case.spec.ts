@@ -83,7 +83,7 @@ test("a full case, start to debrief, with no model", async ({ page }) => {
   await page.getByRole("button", { name: "Heart attack" }).click();
   await page.getByRole("button", { name: "Tag" }).first().click();
   await page.getByRole("button", { name: "Supports Heart attack" }).click();
-  await expect(page.getByText("1 supports")).toBeVisible();
+  await expect(page.getByText("1 supports").first()).toBeVisible();
   await shot(page, "10-notes");
 
   // Decide.

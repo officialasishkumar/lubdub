@@ -58,6 +58,7 @@ const SCENE = scene
   .replace('s-13 2-19 9z" fill="#E4E4EE"/>', 's-13 2-19 9z" style="fill:var(--phair)"/>')
   .replace('<rect x="320" y="72"', '<g style="display:var(--comp)"><rect x="320" y="72"')
   .replace('s-11 2-16 8z" fill="#1B1F4A"/>', 's-11 2-16 8z" fill="#1B1F4A"/></g>')
+  .replace('<path class="beat" d="M196 88l-12-5 9-5-11-6"', '<path class="beat" style="display:var(--pain)" d="M196 88l-12-5 9-5-11-6"')
   .replace(/ role="img" aria-label="[^"]*"/, ' aria-hidden="true"')
   .replace('style="flex: 1 1 360px; max-width: 460px; min-height: 220px; display: block"', 'style="display:block;width:100%;height:100%"');
 
@@ -67,7 +68,7 @@ export const STEPS = [["ask", "Ask"], ["examine", "Examine"], ["tests", "Order t
 export function PatientStrip({ c, e, step, onRecheck, badge }: { c: CaseFile; e?: Encounter; step?: string; onRecheck?: () => void; badge?: Record<string, number> }) {
   const v = e ? currentVitals(c, e) : c.vitals;
   const worse = !!e?.worsened;
-  const vars = { "--pbody": c.look.body, "--pskin": c.look.skin, "--phair": c.look.hair, "--comp": c.companion ? "inline" : "none" } as CSSProperties;
+  const vars = { "--pbody": c.look.body, "--pskin": c.look.skin, "--phair": c.look.hair, "--comp": c.companion ? "inline" : "none", "--pain": c.specialty === "Heart" || c.specialty === "Abdomen" ? "inline" : "none" } as CSSProperties;
   return (
     <section aria-label="Patient" style={{ display: "flex", flexWrap: "wrap", alignItems: "stretch", background: "var(--wall)", borderRadius: 28, overflow: "hidden", color: "var(--fg)", fontSize: 14, lineHeight: 1.4, boxShadow: "0 6px 0 var(--lip)" }}>
       <Art html={SCENE} label={`${c.name} on a clinic bed${c.companion ? `, with ${c.companion.label}` : ""}`} style={{ flex: "1 1 360px", maxWidth: 460, minHeight: 220, ...vars }} />

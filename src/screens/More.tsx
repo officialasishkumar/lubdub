@@ -46,7 +46,7 @@ export function Profile() {
               : <span className="mut" style={{ fontSize: 13 }}>The trend over time appears after your second attempt.</span>}
           </section>
           <section className="col" style={{ flex: "1 1 320px", minWidth: 0, gap: 22 }}>
-            <div className="card col" style={{ gap: 4 }}><h2 className="h2">Streak</h2><div className="row"><span className="baloo" style={{ fontWeight: 800, fontSize: 64, lineHeight: 1, color: "#C98A00" }}>{streak.run}</span><span>{streak.run === 1 ? "day" : "days"} in a row · longest run {streak.best}</span></div></div>
+            <div className="card col" style={{ gap: 4 }}><h2 className="h2">Streak</h2><div className="row"><span className="baloo" style={{ fontWeight: 800, fontSize: 64, lineHeight: 1.2, padding: "0 6px", color: "#C98A00" }}>{streak.run}</span><span>{streak.run === 1 ? "day" : "days"} in a row · longest run {streak.best}</span></div></div>
             <div className="panel"><span className="eyebrow">Case of the day</span><div style={{ display: "flex", gap: 12, alignItems: "flex-end" }}><Avatar c={day} size={72} /><h2 className="h2">{day.name}, {day.age} · {day.complaint}</h2></div><div className="row"><span className="pill dark">{day.specialty}</span><span className="pill dark">{day.difficulty}</span></div><a className="btn btn-primary" href={`#/brief/${day.id}`}>Play today's case →</a></div>
           </section>
           <section className="card col" style={{ flex: "1 1 320px", minWidth: 0, gap: 8 }}>
@@ -111,7 +111,7 @@ export function Behind() {
               <h2 className="h2" style={{ marginBottom: 8 }}>Every request in this case</h2>
               {log.map((l) => (
                 <button key={l.id} onClick={() => { setPick(l.id); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="logrow" style={{ background: l.id === entry.id ? "#FFE9A8" : "transparent", border: 0, borderTop: "2px solid var(--card2)", textAlign: "left", color: "var(--ink)", padding: "10px 8px", borderRadius: l.id === entry.id ? 12 : 0, flexWrap: "wrap" }}>
-                  <span className="time" style={{ minWidth: 190 }}>{clockText(l.at)} · {l.kind.toUpperCase()}</span>
+                  <span className="time" style={{ flex: "0 0 330px" }}>{clockText(l.at)} · {l.kind.toUpperCase()}</span>
                   <span className="col" style={{ flex: "1 1 320px", gap: 0 }}><span><b>Asked for</b> · {l.asked}</span><span><b>Came back</b> · {l.came}</span></span>
                   <span className={`pill ${l.source === "model" ? "info" : "soft"}`} style={{ alignSelf: "center" }}>{l.source === "model" ? "Model" : "Built-in"}</span>
                 </button>
@@ -142,7 +142,7 @@ export function Settings() {
             <h2 className="h2" style={{ marginBottom: 12 }}>Sound and speech</h2>
             {row("Sounds", "Heart, breath and bowel sounds when you listen during an examination", <Switch on={s.sound} set={(v) => setSettings({ sound: v })} label="Sounds" />)}
             {row("Speech", `Hear answers read aloud${canListen() ? ", and speak your questions" : ". Spoken questions need Chrome"}.`, <Switch on={s.speech} set={(v) => setSettings({ speech: v })} label="Speech" />)}
-            {row("Test results", "By the case clock, each test takes its real waiting time. At once is quicker for a first try.", <div role="group" aria-label="Test results" className="seg light" style={{ minWidth: 260 }}><button aria-pressed={s.timing === "clock"} onClick={() => setSettings({ timing: "clock" })}>By the case clock</button><button aria-pressed={s.timing === "instant"} onClick={() => setSettings({ timing: "instant" })}>At once</button></div>)}
+            {row("Test results", "By the case clock, each test takes its real waiting time. At once is quicker for a first try.", <div role="group" aria-label="Test results" className="seg light" style={{ minWidth: 300 }}><button aria-pressed={s.timing === "clock"} onClick={() => setSettings({ timing: "clock" })}>By the case clock</button><button aria-pressed={s.timing === "instant"} onClick={() => setSettings({ timing: "instant" })}>At once</button></div>)}
             {row("Level", "Study suggests questions and offers hints. Exam and Hard do neither.", <div role="group" aria-label="Level" className="seg light" style={{ minWidth: 260 }}>{(["study", "exam", "hard"] as const).map((l) => <button key={l} aria-pressed={s.level === l} onClick={() => setSettings({ level: l })}>{l[0].toUpperCase() + l.slice(1)}</button>)}</div>)}
             {row("First-run tour", "The seven short notes that explain each step", <button className="btn btn-soft" onClick={() => setSettings({ tourDone: !s.tourDone })}>{s.tourDone ? "Show it again" : "Hide it"}</button>)}
           </section>
@@ -151,7 +151,7 @@ export function Settings() {
             <div className="card col"><h2 className="h2">Reset all saved progress</h2><span className="mut">Attempts, scores and your streak are kept only on this device. Resetting removes them for good.</span>
               {sure ? <div className="row"><button className="btn btn-soft" onClick={() => setSure(false)}>Keep everything</button><button className="btn btn-soft" style={{ background: "#FF7A59", boxShadow: "0 3px 0 #A83C20" }} onClick={() => { resetAll(); setSure(false); }}>Yes, remove it all</button></div> : <button className="btn btn-soft" style={{ alignSelf: "flex-start" }} onClick={() => setSure(true)}>Reset everything</button>}
             </div>
-            <div className="panel"><h2 className="h2">About</h2><span className="fgm">A practice clinic with invented patients. It teaches the order of thinking, not medicine to act on, and it makes no clinical claims. {CASES.length} cases, all checked by the same rules. Nothing you do leaves this device, apart from the questions sent to a model when one is configured.</span><span className="fgm" style={{ fontSize: 13 }}>{getState().attempts.length} attempts saved here.</span></div>
+            <div className="panel"><h2 className="h2">About</h2><span className="fgm">A practice clinic with invented patients. It teaches the order of thinking, not medicine to act on, and it makes no clinical claims. {CASES.length} cases, all checked by the same rules. Nothing you do leaves this device, apart from the questions sent to a model when one is configured.</span><span className="fgm" style={{ fontSize: 13 }}>{getState().attempts.length} attempt{getState().attempts.length === 1 ? "" : "s"} saved here.</span></div>
           </section>
         </div>
       </div>
