@@ -61,7 +61,7 @@ export function World({ place }: { place: Place }) {
   return (
     <div style={{ position: "fixed", inset: 0, overflow: "hidden", background: "var(--bg)" }}>
       <Suspense fallback={<div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center" }}><span className="baloo" style={{ fontSize: 28, fontWeight: 800 }}>Opening the {town ? "town" : "clinic"}…</span></div>}>
-        <World3D ref={world} place={place} day={settings.theme === "day"} cases={CASES} started={started} onZone={setZone} onFound={onFound} onNearest={onNearest} onFail={() => setFlat(true)} />
+        <World3D ref={world} place={place} day={settings.theme === "day"} cases={CASES} started={started} sound={settings.sound} onZone={setZone} onFound={onFound} onNearest={onNearest} onFail={() => setFlat(true)} />
       </Suspense>
 
       <div style={{ position: "absolute", top: 0, left: 0, right: 0, pointerEvents: "none" }}><div style={{ pointerEvents: "auto" }}><TopBar clear crumb={`${town ? "House calls" : "Clinic mode"} · ${LEVELS.find((l) => l[0] === settings.level)![1]}`} /></div></div>
@@ -98,6 +98,7 @@ export function World({ place }: { place: Place }) {
             {arrow(`${verb} up`, "u", "M12 19V5M5 12l7-7 7 7", 0, -1)}{arrow(`${verb} left`, "l", "M19 12H5M12 5l-7 7 7 7", -1, 0)}{arrow(`${verb} down`, "d", "M12 5v14M5 12l7 7 7-7", 0, 1)}{arrow(`${verb} right`, "r", "M5 12h14M12 5l7 7-7 7", 1, 0)}
           </div>
           <div className="noprint row" style={{ position: "absolute", right: 20, bottom: 20, gap: 8, justifyContent: "flex-end" }}>
+            <button className="btn btn-dark" style={{ minHeight: 44 }} aria-pressed={settings.sound} onClick={() => setSettings({ sound: !settings.sound })}>{settings.sound ? "Sound on" : "Sound off"}</button>
             <button className="btn btn-dark" style={{ minHeight: 44 }} onClick={() => world.current?.resetView()}>Reset the view</button>
             <button className="btn btn-dark" style={{ minHeight: 44 }} onClick={() => { introSeen = false; setLit(false); setStarted(false); }}>Replay the intro</button>
             <a className="btn btn-dark" style={{ minHeight: 44 }} href={town ? "#/clinic" : "#/town"}>{town ? "Go inside the clinic" : "Back to town"}</a>

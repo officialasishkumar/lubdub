@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import * as THREE from "three";
 import type { CaseFile } from "../engine/types";
+import { makeWorldAudio } from "./worldAudio";
 
 // The game world. Two places share one small engine: the town, where you drive an ambulance to
 // house calls, and the inside of the clinic, where you walk. The camera follows you; keys, a
@@ -10,7 +11,7 @@ import type { CaseFile } from "../engine/types";
 export type Place = "town" | "clinic";
 export interface Zone { id: string; kind: "patient" | "inside" | "town" | "shift" | "cases"; x: number; z: number; r: number; caseId?: string; where: string }
 export interface WorldHandle { goTo: (zoneId: string) => void; hold: (dx: number, dz: number) => void; resetView: () => void }
-interface Props { place: Place; day: boolean; cases: CaseFile[]; started: boolean; onZone: (z: Zone | null) => void; onFound: (found: number, of: number) => void; onNearest: (z: Zone, blocks: number) => void; onFail: () => void }
+interface Props { place: Place; day: boolean; cases: CaseFile[]; started: boolean; sound: boolean; onZone: (z: Zone | null) => void; onFound: (found: number, of: number) => void; onNearest: (z: Zone, blocks: number) => void; onFail: () => void }
 
 const ICON: Record<string, string> = {
   heart: "M12 21C5 15 2 11.500 2 8a5 5 0 0 1 10-1.500A5 5 0 0 1 22 8c0 3.500-3 7-10 13z",
@@ -34,10 +35,10 @@ const NIGHT = { ground: "#3B4290", side: "#262B63", road: "#2A2E5C", wall: "#2E3
 const DAY = { ground: "#BFE3A8", side: "#8FBF7A", road: "#6F7691", wall: "#FBEFD2", cap: "#5E86A0", part: "#B3DBEC", sky: "#CFEAF5", ambient: 2.5, sun: 1.25, sunColor: "#FFF4DA" };
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
-const World3D = forwardRef<WorldHandle, Props>(function World3D({ place, day, cases, started, onZone, onFound, onNearest, onFail }, ref) {
+const World3D = forwardRef<WorldHandle, Props>(function World3D({ place, day, cases, started, sound, onZone, onFound, onNearest, onFail }, ref) {
   const host = useRef<HTMLDivElement>(null);
-  const live = useRef({ started, onZone, onFound, onNearest });
-  live.current = { started, onZone, onFound, onNearest };
+  const live = useRef({ started, sound, onZone, onFound, onNearest });
+  live.current = { started, sound, onZone, onFound, onNearest };
   const ctl = useRef<WorldHandle>({ goTo: () => {}, hold: () => {}, resetView: () => {} });
   useImperativeHandle(ref, () => ({ goTo: (id) => ctl.current.goTo(id), hold: (x, z) => ctl.current.hold(x, z), resetView: () => ctl.current.resetView() }), []);
 
@@ -314,6 +315,8 @@ const World3D = forwardRef<WorldHandle, Props>(function World3D({ place, day, ca
     const fit = () => { const w = el.clientWidth || 800, h = el.clientHeight || 600; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
     const ro = new ResizeObserver(fit); ro.observe(el); fit();
 
+    const audio = makeWorldAudio(town, !day);
+    let awake = false;
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     const MAX = town ? 15 : 7.5, ACC = town ? 22 : 60, look = new THREE.Vector3(s.x, 0, s.z);
     let raf = 0, last = performance.now(), t = 0, zoneNow: string | null = null, nearNow = "", tellAt = 0;
@@ -328,6 +331,8 @@ const World3D = forwardRef<WorldHandle, Props>(function World3D({ place, day, ca
       let wx = 0, wz = 0;
       if (ix || iz) { const n = Math.hypot(ix, iz); wx = (ix * Math.cos(view.az) + iz * Math.sin(view.az)) / n; wz = (-ix * Math.sin(view.az) + iz * Math.cos(view.az)) / n; }
       else if (target) { const dx = target.x - s.x, dz = target.z - s.z, d = Math.hypot(dx, dz); if (d < (path.length ? CELL * 0.9 : town ? 1.2 : 0.4)) target = path.shift() ?? null; else { wx = dx / d; wz = dz / d; } }
+      if (live.current.started && !awake) { awake = true; audio?.wake(); } // the start click is what lets the browser play sound
+      audio?.mute(!live.current.sound);
       const going = live.current.started && (wx !== 0 || wz !== 0);
       const before = s.h;
       if (going) {
@@ -342,8 +347,10 @@ const World3D = forwardRef<WorldHandle, Props>(function World3D({ place, day, ca
         if (s.x < x0 - R || s.x > x1 + R || s.z < z0 - R || s.z > z1 + R) continue;
         const px = Math.min(s.x - (x0 - R), x1 + R - s.x), pz = Math.min(s.z - (z0 - R), z1 + R - s.z);
         if (px < pz) s.x += s.x - (x0 - R) < x1 + R - s.x ? -px : px; else s.z += s.z - (z0 - R) < z1 + R - s.z ? -pz : pz;
+        if (s.v > (town ? 4 : 2.5)) audio?.bump();
         s.v *= 0.9;
       }
+      if (awake) audio?.move(s.v, MAX, dt);
       s.x = Math.max(R, Math.min(W * K - R, s.x)); s.z = Math.max(R, Math.min(D * K - R, s.z));
       you.position.set(s.x, 0, s.z); you.rotation.y = s.h;
       if (town) { body.rotation.z = Math.max(-0.14, Math.min(0.14, s.turn * s.v * 0.006)); body.position.y = still ? 0 : Math.sin(t * 22) * 0.012 * Math.min(1, s.v); for (const w of wheels) w.rotation.x += (s.v * dt) / 0.42; if (beacon) beacon.emissiveIntensity = 0.5 + 0.5 * Math.sin(t * 9); }
@@ -358,12 +365,12 @@ const World3D = forwardRef<WorldHandle, Props>(function World3D({ place, day, ca
       for (const [i, k] of tokens.entries()) {
         if (k.gone) { k.gone += dt; k.s.scale.setScalar(1.7 + k.gone * 7); k.s.material.opacity = Math.max(0, 1 - k.gone * 2.6); if (k.gone > 0.5) k.s.visible = false; continue; }
         k.s.position.y = 1.6 + (still ? 0 : Math.sin(t * 2 + i * 1.3) * 0.25);
-        if (live.current.started && Math.hypot(k.x - s.x, k.z - s.z) < R + 0.9) { k.gone = 0.001; found += 1; live.current.onFound(found, tokens.length); }
+        if (live.current.started && Math.hypot(k.x - s.x, k.z - s.z) < R + 0.9) { k.gone = 0.001; found += 1; audio?.pop(found, tokens.length); live.current.onFound(found, tokens.length); }
       }
       // the zone you are standing in, and the patient nearest to you
       let inside: Zone | null = null, near: Zone | null = null, nd = 1e9;
       for (const z of zones) { const d = Math.hypot(z.x - s.x, z.z - s.z); if (d < z.r + (town ? 0.6 : 0.2) && (!inside || d < Math.hypot(inside.x - s.x, inside.z - s.z))) inside = z; if (z.kind === "patient" && d < nd) { nd = d; near = z; } const rg = rings.get(z.id)!; (rg.material as THREE.MeshBasicMaterial).opacity = inside === z ? 0.95 : 0.3 + 0.15 * Math.sin(t * 3); }
-      if ((inside?.id ?? null) !== zoneNow) { zoneNow = inside?.id ?? null; live.current.onZone(inside); }
+      if ((inside?.id ?? null) !== zoneNow) { zoneNow = inside?.id ?? null; if (inside) audio?.chime(); live.current.onZone(inside); }
       if (near && (near.id !== nearNow || t - tellAt > 0.4)) { tellAt = t; if (near.id !== nearNow) { for (const z of zones) { const n = scene.getObjectByName(`name:${z.id}`); if (n) n.visible = z.id === near.id; } } nearNow = near.id; live.current.onNearest(near, Math.max(0, Math.round(nd / K))); }
       // the camera follows, a little behind your movement
       look.x += (s.x + Math.sin(s.h) * s.v * 0.12 - look.x) * Math.min(1, 5 * dt); look.z += (s.z + Math.cos(s.h) * s.v * 0.12 - look.z) * Math.min(1, 5 * dt);
@@ -377,7 +384,7 @@ const World3D = forwardRef<WorldHandle, Props>(function World3D({ place, day, ca
     raf = requestAnimationFrame(frame);
 
     return () => {
-      gone = true; cancelAnimationFrame(raf); ro.disconnect();
+      gone = true; cancelAnimationFrame(raf); ro.disconnect(); audio?.stop();
       window.removeEventListener("keydown", onKey); window.removeEventListener("keyup", onKey); window.removeEventListener("blur", clear);
       dom.removeEventListener("pointerdown", onDown); dom.removeEventListener("pointermove", onMove); dom.removeEventListener("pointerup", onUp); dom.removeEventListener("pointercancel", onUp); dom.removeEventListener("wheel", onWheel);
       trash.forEach((x) => x.dispose()); renderer.dispose(); dom.remove(); live.current.onZone(null);

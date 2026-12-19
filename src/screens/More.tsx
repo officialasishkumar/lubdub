@@ -140,7 +140,7 @@ export function Settings() {
         <div className="cols stretch">
           <section className="card col" style={{ flex: "1 1 420px", minWidth: 0, gap: 0 }}>
             <h2 className="h2" style={{ marginBottom: 12 }}>Sound and speech</h2>
-            {row("Sounds", "Heart, breath and bowel sounds when you listen during an examination", <Switch on={s.sound} set={(v) => setSettings({ sound: v })} label="Sounds" />)}
+            {row("Sounds", "Sound and music in the town and clinic, and heart, breath and bowel sounds when you examine", <Switch on={s.sound} set={(v) => setSettings({ sound: v })} label="Sounds" />)}
             {row("Speech", `Hear answers read aloud${canListen() ? ", and speak your questions" : ". Spoken questions need Chrome"}.`, <Switch on={s.speech} set={(v) => setSettings({ speech: v })} label="Speech" />)}
             {row("Test results", "By the case clock, each test takes its real waiting time. At once is quicker for a first try.", <div role="group" aria-label="Test results" className="seg light" style={{ minWidth: 300 }}><button aria-pressed={s.timing === "clock"} onClick={() => setSettings({ timing: "clock" })}>By the case clock</button><button aria-pressed={s.timing === "instant"} onClick={() => setSettings({ timing: "instant" })}>At once</button></div>)}
             {row("Level", "Study suggests questions and offers hints. Exam and Hard do neither.", <div role="group" aria-label="Level" className="seg light" style={{ minWidth: 260 }}>{(["study", "exam", "hard"] as const).map((l) => <button key={l} aria-pressed={s.level === l} onClick={() => setSettings({ level: l })}>{l[0].toUpperCase() + l.slice(1)}</button>)}</div>)}

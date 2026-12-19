@@ -191,6 +191,9 @@ test("every case opens, and the clinic, hints, levels and themes work", async ({
   await expect(world.locator("canvas")).toBeVisible();
   await page.getByRole("button", { name: /Start: light up the town/ }).click();
   await expect(page.getByRole("heading", { name: "House calls" })).toBeVisible();
+  await page.getByRole("button", { name: "Sound on" }).click(); // sound can be switched off from the world itself
+  await expect(page.getByRole("button", { name: "Sound off" })).toBeVisible();
+  await page.getByRole("button", { name: "Sound off" }).click();
   const x0 = Number(await world.getAttribute("data-x"));
   await page.keyboard.down("ArrowRight"); await page.waitForTimeout(900); await page.keyboard.up("ArrowRight");
   expect(Number(await world.getAttribute("data-x"))).toBeGreaterThan(x0 + 0.5);
