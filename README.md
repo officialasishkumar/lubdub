@@ -1,5 +1,7 @@
 # LubDub
 
+**Try it:** https://lubdub-sepia.vercel.app · **Watch it (84 s):** https://youtu.be/sFlBmLFcy1A
+
 **You play the doctor.** Meet a patient, find out what is wrong, decide what to do, and get marked on how you did.
 
 LubDub is a practice clinic for medical and nursing students, and for anyone curious enough to try. Six invented patients wait in a clinic you can walk around. Each consultation runs against a case clock: every question, examination and test costs a minute, and a sick patient gets worse if the one step that matters is left too late.
@@ -133,7 +135,7 @@ tests/  e2e/    unit and browser tests
 The app is a static site and the server is one small Node process, so they can live together or apart.
 
 - **Together:** `npm run build && npm start` serves both from one address. `render.yaml` describes this for Render's free plan.
-- **Apart:** put the built app on a static host and name the server when you build it: `VITE_API_BASE=https://your-server.example npm run build`. The server answers the app from `localhost`, from `lubdub*.vercel.app`, and from any address listed in `ALLOWED_ORIGINS`.
+- **Apart:** put the built app on a static host and name the server when you build it: `VITE_API_BASE=https://your-server.example npm run build`. The server answers the app from `localhost`, from the hosted copy, and from any address listed in `ALLOWED_ORIGINS`. `scripts/deploy-web.sh` does the build and puts it on Vercel.
 
 A free host puts an idle server to sleep. LubDub is built for that: the app knocks on the server the moment it opens, and until the server answers, the built-in composer writes the screens, so nobody waits. `.github/workflows/keep-awake.yml` also knocks every ten minutes. On the free plan the natural voices are switched off (`LUBDUB_NO_VOICE=1`), and the browser's own voice is used.
 

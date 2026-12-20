@@ -44,8 +44,8 @@ function limited(ip: string): boolean {
 
 const app = new Hono();
 // The app may be served from somewhere else (a static host) and call this server from there.
-const ALLOWED = (process.env.ALLOWED_ORIGINS ?? "").split(",").map((x) => x.trim()).filter(Boolean);
-const allowed = (origin: string) => /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) || /^https:\/\/lubdub[a-z0-9-]*\.vercel\.app$/.test(origin) || ALLOWED.includes(origin);
+const ALLOWED = ["https://lubdub-sepia.vercel.app", ...(process.env.ALLOWED_ORIGINS ?? "").split(",").map((x) => x.trim()).filter(Boolean)];
+const allowed = (origin: string) => /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) || ALLOWED.includes(origin);
 app.use("/api/*", cors({ origin: (origin) => (allowed(origin) ? origin : null), allowMethods: ["GET", "POST", "OPTIONS"], allowHeaders: ["content-type"], maxAge: 86400 }));
 app.get("/api/health", (c) => c.json({ model: on() ? MODEL : null, voice: voiceReady() }));
 
