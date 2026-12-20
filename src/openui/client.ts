@@ -2,17 +2,15 @@ import type { CaseFile } from "../engine/types";
 import { clockText } from "../engine/catalogue";
 import { matchQuestion } from "../engine/encounter";
 import { getState, setState, type LogEntry } from "../store";
+import { API, wake, waking } from "../api";
 import { composeLocal, type StageRequest } from "./compose";
 
 // Asks for one screen. A model writes it when one is configured; otherwise, or when the model's
 // screen is rejected, the built-in composer does. Either way the result is OpenUI Lang, and
 // every request is kept so "Behind the scenes" can show it.
 
-let model: Promise<string | null> | undefined;
-export function modelName(): Promise<string | null> {
-  model ??= fetch("/api/health").then((r) => (r.ok ? r.json() : { model: null })).then((j) => j.model as string | null).catch(() => null);
-  return model;
-}
+/** The model the server writes with, once the server has answered; null when it has none. */
+export const modelName = (): Promise<string | null> => wake().then((h) => h.model);
 
 export interface Composed { program: string; source: "model" | "built-in"; fact?: string; note?: string }
 
@@ -47,10 +45,12 @@ async function composeOnce(c: CaseFile, r: StageRequest): Promise<Composed> {
   let out: Composed | undefined;
   let note: string | undefined;
   let name: string | undefined;
-  const m = await modelName();
+  // A server that is still waking up is not waited for: the built-in composer writes this screen.
+  const m = waking() ? null : await modelName();
+  if (waking()) note = "The server was still waking up, so the built-in composer wrote this screen.";
   if (m) {
     try {
-      const res = await fetch("/api/compose", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(r) });
+      const res = await fetch(`${API}/api/compose`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(r), signal: AbortSignal.timeout(30_000) });
       const j = await res.json();
       if (res.ok && typeof j.program === "string") { out = { program: j.program, source: "model", fact: j.fact ?? undefined }; name = j.model; }
       else note = `The model was asked first. ${j.error ?? "It did not answer."} The built-in composer wrote this screen instead.`;
@@ -68,9 +68,9 @@ async function composeOnce(c: CaseFile, r: StageRequest): Promise<Composed> {
 }
 
 export async function judgeClosing(caseId: string, parts: Record<string, string>): Promise<Record<string, boolean>> {
-  if (!Object.keys(parts).length || !(await modelName())) return {};
+  if (!Object.keys(parts).length || waking() || !(await modelName())) return {};
   try {
-    const res = await fetch("/api/judge", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ caseId, parts }) });
+    const res = await fetch(`${API}/api/judge`, { signal: AbortSignal.timeout(30_000), method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ caseId, parts }) });
     const j = await res.json();
     return res.ok && j.judged ? j.judged : {};
   } catch { return {}; }

@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
+import { cors } from "hono/cors";
 import { caseById } from "../src/cases";
 import type { StageRequest } from "../src/openui/compose";
 import { deflect, validateStage } from "../src/openui/validate";
@@ -42,6 +43,10 @@ function limited(ip: string): boolean {
 }
 
 const app = new Hono();
+// The app may be served from somewhere else (a static host) and call this server from there.
+const ALLOWED = (process.env.ALLOWED_ORIGINS ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+const allowed = (origin: string) => /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) || /^https:\/\/lubdub[a-z0-9-]*\.vercel\.app$/.test(origin) || ALLOWED.includes(origin);
+app.use("/api/*", cors({ origin: (origin) => (allowed(origin) ? origin : null), allowMethods: ["GET", "POST", "OPTIONS"], allowHeaders: ["content-type"], maxAge: 86400 }));
 app.get("/api/health", (c) => c.json({ model: on() ? MODEL : null, voice: voiceReady() }));
 
 // One line of speech in a natural voice. The words come from the case or the composed screen.
@@ -109,7 +114,7 @@ app.post("/api/judge", async (c) => {
 const DIST = resolve("dist");
 const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".json": "application/json", ".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2" };
 app.get("*", (c) => {
-  if (!existsSync(DIST)) return c.text("Run `npm run build` first, or use `npm run dev`.", 404);
+  if (!existsSync(DIST)) return c.text("This is the LubDub server. The app itself has not been built here: run `npm run build`, or use `npm run dev`.", 404);
   const wanted = resolve(join(DIST, decodeURIComponent(new URL(c.req.url).pathname)));
   const file = wanted.startsWith(DIST) && existsSync(wanted) && extname(wanted) ? wanted : join(DIST, "index.html");
   return c.body(readFileSync(file), 200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream", "cache-control": file.endsWith("index.html") ? "no-cache" : "public, max-age=31536000, immutable" });

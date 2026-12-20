@@ -1,3 +1,4 @@
+import { API, wake, waking } from "../api";
 import type { Line } from "./voices";
 
 // Speech. With the server's natural voices each character speaks in their own voice; without
@@ -21,16 +22,14 @@ export function mime(who: Exclude<Talker, null>, text: string): void {
 }
 
 // ---- natural voices from the server
-let natural: Promise<boolean> | undefined;
 export function naturalVoices(): Promise<boolean> {
-  natural ??= fetch("/api/health").then((r) => (r.ok ? r.json() : {})).then((j: any) => !!j.voice).catch(() => false);
-  return natural;
+  return waking() ? Promise.resolve(false) : wake().then((h) => h.voice); // a sleeping server is not waited for
 }
 const clips = new Map<string, Promise<string>>();
 function clip(l: Line): Promise<string> {
   const key = `${l.voice}|${l.speed}|${l.text}`;
   if (!clips.has(key)) {
-    clips.set(key, fetch("/api/speak", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: l.text, voice: l.voice, speed: l.speed }) })
+    clips.set(key, fetch(`${API}/api/speak`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: l.text, voice: l.voice, speed: l.speed }) })
       .then((r) => { if (!r.ok) throw new Error("no voice"); return r.blob(); }).then((b) => URL.createObjectURL(b)));
     clips.get(key)!.catch(() => clips.delete(key));
   }

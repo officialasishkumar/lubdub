@@ -128,6 +128,15 @@ server/         the model endpoint and its prompts
 tests/  e2e/    unit and browser tests
 ```
 
+## Hosting it
+
+The app is a static site and the server is one small Node process, so they can live together or apart.
+
+- **Together:** `npm run build && npm start` serves both from one address. `render.yaml` describes this for Render's free plan.
+- **Apart:** put the built app on a static host and name the server when you build it: `VITE_API_BASE=https://your-server.example npm run build`. The server answers the app from `localhost`, from `lubdub*.vercel.app`, and from any address listed in `ALLOWED_ORIGINS`.
+
+A free host puts an idle server to sleep. LubDub is built for that: the app knocks on the server the moment it opens, and until the server answers, the built-in composer writes the screens, so nobody waits. `.github/workflows/keep-awake.yml` also knocks every ten minutes. On the free plan the natural voices are switched off (`LUBDUB_NO_VOICE=1`), and the browser's own voice is used.
+
 ## Licence
 
 MIT.

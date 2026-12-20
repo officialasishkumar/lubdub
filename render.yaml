@@ -1,0 +1,22 @@
+# The server on Render's free plan. The app itself can be served from here too (same address),
+# or from a static host that names this server when it is built (VITE_API_BASE).
+services:
+  - type: web
+    name: lubdub-api
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npx tsx server/index.ts
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: LLM_API_KEY
+        sync: false # typed in on Render, never kept in the repository
+      - key: LLM_BASE_URL
+        sync: false
+      - key: LLM_MODEL
+        sync: false
+      - key: LUBDUB_NO_VOICE
+        value: "1" # the free plan's share of a processor is too small to speak in real time
